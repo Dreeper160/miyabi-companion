@@ -1062,7 +1062,7 @@ Les neuf documents Markdown actifs passent de la racine à `docs_ia/`. `ARCHIVE_
 | Texte | `tools/ProfileReport`, pur, 5 tests |
 | Bug corrigé | codec de `miyabi:profile_id` |
 
-**DEC-40 — Codec TLM en compound.** `TaskDataRegister` caste le résultat du codec en `CompoundTag` (`TaskDataRegister$1.writeSaveData`). `UUIDUtil.CODEC` produit un texte : la sauvegarde de l'entité levait `ClassCastException` et la maid disparaissait au redémarrage. Le codec est maintenant un `RecordCodecBuilder` à un champ, qui produit `{id: "<uuid>"}`.
+**DEC-40 — Codec TLM en compound.** `TaskDataRegister` caste le résultat du codec en `CompoundTag` (`TaskDataRegister$1.writeSaveData`). `UUIDUtil.CODEC` produit un texte : la sauvegarde de l'entité levait `ClassCastException` et la maid disparaissait au redémarrage. Le codec est maintenant un `RecordCodecBuilder` à un champ, qui produit `{id: [I; …]}` (UUID en tableau d'entiers).
 
 **Découverte.** Le crash de sauvegarde expliquait la disparition des maids invoquées notée en §8.20. Ce n'était pas un problème de despawn.
 
@@ -1074,6 +1074,29 @@ Les neuf documents Markdown actifs passent de la racine à `docs_ia/`. `ARCHIVE_
 
 **Non vérifié.** Client et synchronisation de la capability côté client, deux maids pour un profil, migration d'un profil quarantainé.
 
+### 8.22 R2 — mort, restauration et conflit d'hôtes — 12 décembre 2026
+
+**DEC-41 — Deux hôtes.** Une maid qui porte un profil tenu par une maid **vivante** reçoit un profil neuf ; l'ancienne garde le sien ; un avertissement est journalisé. Si la porteuse est morte ou absente, la maid **reprend** le profil : l'hôte est mis à jour, l'identifiant ne change pas.
+
+| Test | Résultat |
+|---|---|
+| Mort par `/kill`, restauration avec le même miroir | profil repris, hôte mis à jour |
+| Mort par `/damage 1000`, restauration avec le même miroir | profil repris, même identifiant |
+| Deux maids, même miroir, première vivante | nouvelle maid : profil neuf ; ancienne : profil inchangé |
+| Redémarrage après ces tests | deux maids, deux profils distincts, hôtes corrects |
+
+**Vérifié sur E0 [V-X].**
+- Maid `d440d0ca` crée `93b89c10`. Après sa mort, la maid `d8e56862` porte le même miroir : le journal affiche `taken over by maid d8e56862`, et la commande renvoie le même `id`, le nouvel hôte, le même miroir et la capability.
+- Maid `8c2fbce4`, morte par dégâts (`/damage 1000 minecraft:generic`), laisse le profil `ed5f28a3` dans la sauvegarde. Une maid invoquée avec ce miroir le reprend.
+- Maid `e2e760b3`, invoquée avec le miroir `93b89c10` alors que `d8e56862` vit, reçoit `590e0d82`. Le journal affiche un avertissement `still held by maid d8e56862`. Les deux commandes montrent deux identifiants différents.
+- Après redémarrage : deux maids présentes, profils `93b89c10` et `590e0d82`, hôtes corrects.
+
+**Observation.** Au chargement, des entités en instance de suppression réapparaissent un instant et reprennent le profil, puis la porteuse vivante le reprend à son tour. L'état final est correct, mais l'hôte dépend de l'ordre de chargement. **[H]**
+
+**Non vérifié.**
+- Restauration par l'autel ou la chapelle TLM : le film n'est pas tombé sur E0 (maid sans propriétaire connecté), donc le chemin n'a pas été exercé. Le miroir, lui, conserve l'identifiant (test ci-dessus).
+- Client et synchronisation de la capability.
+
 ---
 
-**Statut** : 40 décisions, 10 acceptées (DEC-31 à DEC-40), 3 vérifiées en jeu (DEC-33, DEC-38, DEC-40).
+**Statut** : 41 décisions, 11 acceptées (DEC-31 à DEC-41), 4 vérifiées en jeu (DEC-33, DEC-38, DEC-40, DEC-41).

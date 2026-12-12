@@ -152,6 +152,10 @@ Marqueurs : **[V-C]** vérifié code, **[V-X]** vérifié compilation/exécution
 
 *Tranche 2.3 — 12 décembre 2026 [V-X].* Commande `/miyabi profile <cible>`, sortie par `ProfileReport`. La commande a révélé un bug de codec TLM : `TaskDataRegister` exige un `CompoundTag`, pas un texte. Corrigé (DEC-40). Sur E0 : profil, miroir et capability identiques, sauvegarde sans exception, redémarrage avec la même maid et aucune création de profil.
 
+*Tranche 2.4, mort et conflit — 12 décembre 2026 [V-X].* Règle DEC-41. Un profil survit à la mort de sa maid. Une maid qui porte le miroir d'un profil dont l'hôte est mort le reprend. Une maid qui porte le miroir d'un profil tenu par une maid vivante reçoit un profil neuf, et un avertissement est écrit. Testé sur E0 : profil repris après `/kill` et après `/damage`, conflit journalisé, redémarrage avec deux profils distincts. Restent la restauration par le film et l'autel TLM, et la mesure des 50 profils.
+
+**État de G2 au 12 décembre 2026.** Prouvés : création à la première rencontre, profil stable sur plusieurs redémarrages, survie à la mort et reprise, conflit de deux hôtes journalisé, quarantaine testée unitairement. Restent : la restauration par le film TLM, la mesure `50 profils < 2 % du monde`, et la synchronisation côté client.
+
 ---
 
 ### R3 — Tâche et cerveau

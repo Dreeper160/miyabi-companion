@@ -86,13 +86,34 @@ public final class MaidProfiles {
         if (profile == null) {
             profile = create(data, maid, mirroredId);
         } else if (!maid.getUUID().equals(profile.hostId())) {
-            profile = profile.withHost(maid.getUUID());
-            data.store(profile);
-            maid.setAndSyncData(profileKey, profile.profileId());
+            profile = claim(data, level, maid, profile);
         }
 
         MaidProfileCapability.remember(maid, profile.profileId());
         return Optional.of(profile);
+    }
+
+    /**
+     * Traite une maid qui porte un profil tenu par une autre.
+     *
+     * <p>Si l'ancienne porteuse vit encore, il s'agit d'une copie : la nouvelle maid reçoit un
+     * profil neuf, l'ancienne garde le sien (DEC-41). Sinon, la maid reprend le profil
+     * (mort puis restauration).
+     */
+    private static CompanionProfile claim(MiyabiProfilesData data, ServerLevel level,
+                                          EntityMaid maid, CompanionProfile profile) {
+        Entity previous = profile.hostId() == null ? null : level.getEntity(profile.hostId());
+        if (previous instanceof EntityMaid holder && holder.isAlive()) {
+            CompanionProfile replacement = create(data, maid, null);
+            Miyabi.LOGGER.warn("Miyabi profile {} still held by maid {}; new profile {} for maid {}",
+                    profile.profileId(), holder.getUUID(), replacement.profileId(), maid.getUUID());
+            return replacement;
+        }
+        CompanionProfile takenOver = profile.withHost(maid.getUUID());
+        data.store(takenOver);
+        maid.setAndSyncData(profileKey, takenOver.profileId());
+        Miyabi.LOGGER.info("Miyabi profile {} taken over by maid {}", takenOver.profileId(), maid.getUUID());
+        return takenOver;
     }
 
     private static CompanionProfile create(MiyabiProfilesData data, EntityMaid maid, UUID mirroredId) {
