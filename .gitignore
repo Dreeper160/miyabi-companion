@@ -1,0 +1,15 @@
+.gradle/
+build/
+run/
+logs/
+out/
+bin/
+.idea/
+*.iml
+.classpath
+.project
+.settings/
+test-envs/
+installer.log
+.freebuff/
+.cloud-attachments/

@@ -1,0 +1,939 @@
+# Décisions architecturales — Miyabi Companion Next Generation
+
+**Version** : 1.15 — 12 décembre 2026
+**Cible** : Minecraft 1.20.1, Forge, TLM 1.5.3, Monifactory.
+**Statut global** : toutes les décisions sont **proposées**. Aucune n'est acceptée. Les décisions marquées « bloquante » doivent être tranchées avant la phase indiquée.
+
+Marqueurs : **[V-C]** vérifié code, **[V-X]** vérifié compilation/exécution, **[D]** déduit, **[H]** hypothèse, **[P]** proposition.
+
+---
+
+## 0. Méthode
+
+Chaque décision suit le même format :
+
+- **Contexte** : le problème et les faits vérifiés.
+- **Choix** : ce qui est proposé.
+- **Alternatives** : ce qui est écarté.
+- **Justification** : pourquoi ce choix, avec les faits.
+- **Conséquences** : ce que cela impose.
+- **Vérification** : le prototype ou le test qui confirme.
+- **Statut** : proposé, accepté, refusé, remplacé.
+
+Une décision n'est acceptée que par le porteur du projet, avec une date. Une décision non vérifiée reste une hypothèse, même si elle est acceptée.
+
+---
+
+## 1. Index
+
+| Id | Décision | Classe | Phase |
+|---|---|---|---|
+| DEC-01 | Addon de TLM, pas fork | bloquante | R0 |
+| DEC-02 | Étendre `EntityMaid`, pas créer une entité | bloquante | R0 |
+| DEC-03 | Une seule tâche TLM | bloquante | R0 |
+| DEC-04 | Réutiliser le cerveau TLM | structurelle | R0 |
+| DEC-05 | Profil source de vérité | bloquante | R0 |
+| DEC-06 | Capability sur `EntityMaid` | structurelle | R2 |
+| DEC-07 | Un seul arbitre | structurelle | R5 |
+| DEC-08 | Triade HTN / Utility / BT | structurelle | R5 |
+| DEC-09 | Mémoire bornée et typée | structurelle | R7 |
+| DEC-10 | Projets = contrats + baux | structurelle | R8 |
+| DEC-11 | Contremaître élu | structurelle | R9 |
+| DEC-12 | Autonomie par proposition | produit | R10 |
+| DEC-13 | Scheduler central, thread serveur | bloquante | R4 |
+| DEC-14 | Budget mesuré, jamais inventé | bloquante | R4 |
+| DEC-15 | Dégradation ordonnée | structurelle | R14 |
+| DEC-16 | Trois niveaux de LOD | structurelle | R4 |
+| DEC-17 | Aucune simulation hors ligne | structurelle | R2 |
+| DEC-18 | API par capacités + adaptateurs | bloquante | R11 |
+| DEC-19 | GT limité à l'API publique | technique | R11 |
+| DEC-20 | AE2 via bloc hôte et `MEStorage` | technique | R12 |
+| DEC-21 | Autorisation portée par Miyabi | sécurité | R11 |
+| DEC-22 | Pas de pilotage XNet/Pipez/LaserIO | technique | R11 |
+| DEC-23 | Dépendances optionnelles isolées | technique | R1 |
+| DEC-24 | Canal réseau Miyabi | technique | R13 |
+| DEC-25 | Journal et idempotence | structurelle | R8 |
+| DEC-26 | Propriétaire et permissions | sécurité | R13 |
+| DEC-27 | Assets originaux seulement | licence | R1 |
+| DEC-28 | Contenu en datapack | produit | R6 |
+| DEC-29 | Monifactory = validation finale | produit | R14 |
+| DEC-30 | API versionnée | produit | R14 |
+| DEC-31 | TLMAdditionExample comme base de départ | fondation | R1 |
+| DEC-32 | Tests de développement hors Monifactory | méthode | R0 |
+
+---
+
+## 2. Fondation
+
+### DEC-01 — Addon de TLM, pas fork
+
+**Contexte.** TLM est sous MIT pour le code et CC BY-NC-SA pour les assets. Le code fait 1 488 fichiers, sans tests. Le pack ne contient pas TLM.
+
+**Choix.** Miyabi est un mod séparé, dépendant de `touhou_little_maid` à l'exécution, qui utilise `@LittleMaidExtension` et les événements.
+
+**Alternatives.** Fork de TLM ; portage autonome ; remplacement de l'entité.
+
+**Justification.** Le fork oblige à maintenir 1 488 fichiers, les mixins et les modèles. Il interdit de suivre les mises à jour de TLM. L'addon garde la fondation maintenue par amont et limite la surface de code Miyabi. **[D]**
+
+**Conséquences.** Toute limite de TLM devient une décision, pas un patch. Une rupture d'API TLM oblige à adapter M-00.
+
+**Vérification.** P-00 : compilation et chargement avec TLM 1.5.3.
+
+**Statut.** Proposé, bloquant.
+
+### DEC-02 — Étendre `EntityMaid`, pas créer une entité
+
+**Contexte.** Les tâches, le cerveau, la navigation, l'inventaire, l'interface et les sauvegardes TLM sont liés à `EntityMaid`. **[V-C]**
+
+**Choix.** Miyabi s'attache à l'entité existante. Aucun nouveau type d'entité.
+
+**Alternatives.** Sous-classe d'`EntityMaid` ; entité indépendante.
+
+**Justification.** Une entité indépendante réimplémente le cycle de vie, la navigation, l'inventaire, le rendu et les sauvegardes. Une sous-classe reste dépendante des casts et des constructeurs internes. L'attachement est le chemin le moins coûteux et le plus réversible. **[D]**
+
+**Conséquences.** L'identité durable vit dans un profil séparé (DEC-05). Le rendu passe par les couches TLM.
+
+**Vérification.** P-01 : capability et persistance sur une maid réelle.
+
+**Statut.** Proposé, bloquant.
+
+### DEC-03 — Une seule tâche TLM
+
+**Contexte.** TLM n'a qu'une tâche active ; `setTask` réenregistre le cerveau. **[V-C]**
+
+**Choix.** Une tâche `miyabi:companion`, avec un arbitrage interne.
+
+**Alternatives.** Une tâche par métier ; une tâche par projet ; une activité dédiée.
+
+**Justification.** Une tâche par métier force des `refreshBrain` fréquents, change l'icône et empêche la coopération. Une activité dédiée est impossible sans mixin (DEC-04). La tâche unique est le seul point d'entrée officiel. **[V-C]** + **[D]**
+
+**Conséquences.** Toute la diversité vient des comportements et du profil, pas des tâches.
+
+**Vérification.** P-02.
+
+**Statut.** Proposé, bloquant.
+
+### DEC-04 — Réutiliser le cerveau TLM
+
+**Contexte.** `IExtraMaidBrain` ajoute des mémoires, des capteurs et des comportements aux activités existantes. Il ne crée pas d'activité. **[V-C]**
+
+**Choix.** Miyabi insère des `BehaviorControl` dans `CORE`, `WORK` et `IDLE`. Aucun second système d'IA.
+
+**Alternatives.** Cerveau parallèle ; mixin sur `MaidBrain`.
+
+**Justification.** Deux cerveaux produisent deux intentions concurrentes et deux budgets. Un mixin est exclu par la mission. Les hooks officiels suffisent pour l'exécution. **[D]**
+
+**Conséquences.** Les priorités doivent être choisies avec soin. Un comportement Miyabi rend la main vite.
+
+**Vérification.** P-02.
+
+**Statut.** Proposé.
+
+### DEC-05 — Le profil est la source de vérité
+
+**Contexte.** L'entité peut mourir, être sauvegardée et restaurée. TLM sauvegarde déjà les maids. **[V-C]**
+
+**Choix.** `CompanionProfile` dans un `SavedData` Miyabi. L'entité ne porte qu'un identifiant et un miroir.
+
+**Alternatives.** Tout dans le NBT de l'entité ; tout dans `MaidWorldData`.
+
+**Justification.** `MaidWorldData` ne contient qu'un index. **[V-C]** Le NBT de l'entité est écrasé par les restaurations. Un stockage séparé survit aux deux.
+
+**Conséquences.** Un profil orphelin est possible ; il doit être géré.
+
+**Vérification.** P-01, P-08.
+
+**Statut.** Proposé, bloquant.
+
+---
+
+## 3. Intelligence
+
+### DEC-06 — Capability sur `EntityMaid`
+
+**Contexte.** Forge permet d'attacher une capability à un type d'entité existant. **[D]**
+
+**Choix.** Capability `MiyabiProfile` sur `EntityMaid`, liée au profil.
+
+**Alternatives.** `TaskDataKey` seul ; `WeakHashMap` statique.
+
+**Justification.** La capability est le mécanisme Forge prévu, avec un cycle de vie connu. `TaskDataKey` est limité en taille et synchronisé en bloc. Une map statique fuit. **[V-C]** + **[D]**
+
+**Conséquences.** Un test de collision avec d'autres mods est nécessaire.
+
+**Vérification.** P-01.
+
+**Statut.** Proposé.
+
+### DEC-07 — Un seul arbitre
+
+**Contexte.** Un projet et un individu peuvent produire deux intentions contradictoires. **[D]**
+
+**Choix.** Utility AI individuel décide. Le projet propose un contrat.
+
+**Alternatives.** Deux planificateurs ; priorité fixe ; premier arrivé.
+
+**Justification.** Une règle unique évite les conflits non résolus. L'individu garde la responsabilité de son état, le projet garde la responsabilité du résultat. **[D]**
+
+**Conséquences.** Un contrat peut rester sans preneur ; il faut une alerte.
+
+**Vérification.** P-03, P-06.
+
+**Statut.** Proposé.
+
+### DEC-08 — Triade HTN / Utility / BT
+
+**Contexte.** L'étude précédente proposait cette triade. Elle reste pertinente, mais doit être réévaluée pour 1.20.1.
+
+**Choix.** HTN pour décomposer, Utility pour arbitrer, Behavior Tree / `BehaviorControl` pour exécuter. GOAP en secours local borné.
+
+**Alternatives.** GOAP partout ; machine à états globale ; scripts.
+
+**Justification.** HTN est lisible, borné et explicable. Utility gère la nuance et la personnalité. BT s'insère dans le cerveau vanilla. GOAP est coûteux et opaque. **[D]**
+
+**Conséquences.** Trois responsabilités, un seul point de contact : le contrat.
+
+**Vérification.** P-03, P-06.
+
+**Statut.** Proposé.
+
+### DEC-09 — Mémoire bornée et typée
+
+**Contexte.** Une mémoire illimitée fait grossir les sauvegardes et le temps de chargement.
+
+**Choix.** Quatre types (épisodique, sémantique, relationnelle, procédurale), avec bornes, purge et index.
+
+**Alternatives.** Un journal unique ; pas de mémoire.
+
+**Justification.** Un journal unique rend les requêtes lentes et la purge impossible. Des types séparés permettent des bornes et des usages distincts. **[D]**
+
+**Conséquences.** Un fait oublié doit cesser d'influencer les décisions.
+
+**Vérification.** P-07.
+
+**Statut.** Proposé.
+
+### DEC-10 — Projets = contrats + baux
+
+**Contexte.** Plusieurs maids peuvent vouloir le même coffre ou le même bloc.
+
+**Choix.** Contrat atomique, titulaire unique, réservation avec bail, postcondition vérifiée.
+
+**Alternatives.** Verrou global ; attribution par proximité seule ; aucune réservation.
+
+**Justification.** Le verrou global sérialise tout. Sans réservation, deux maids consomment deux fois. Le bail permet la reprise après crash. **[D]**
+
+**Conséquences.** complexité de gestion des baux expirés.
+
+**Vérification.** P-11.
+
+**Statut.** Proposé.
+
+### DEC-11 — Contremaître élu
+
+**Contexte.** Un projet collectif a besoin d'un coordinateur.
+
+**Choix.** Élection déterministe par score, mandat borné, révocation.
+
+**Alternatives.** Le joueur choisit ; le plus ancien ; aucun coordinateur.
+
+**Justification.** Le choix du joueur ne passe pas à l'échelle. Le plus ancien ignore les compétences. L'élection garde la coordination automatique et explicable. **[D]**
+
+**Conséquences.** Un mauvais mandat doit être révocable.
+
+**Vérification.** P-06.
+
+**Statut.** Proposé.
+
+### DEC-12 — Autonomie par proposition
+
+**Contexte.** Un compagnon autonome peut devenir intrusif ou destructeur.
+
+**Choix.** Une proposition n'est jamais une exécution pour un projet coûteux. Micro-projet avec notification.
+
+**Alternatives.** Exécution libre ; aucune initiative.
+
+**Justification.** L'exécution libre casse la confiance et la progression. L'absence d'initiative vide la promesse du compagnon. La proposition garde les deux. **[D]**
+
+**Conséquences.** Il faut une interface de proposition et un délai.
+
+**Vérification.** P-09.
+
+**Statut.** Proposé.
+
+---
+
+## 4. Exécution et performance
+
+### DEC-13 — Scheduler central, thread serveur
+
+**Contexte.** TLM n'offre pas de scheduler global. Un tick par maid ne passe pas à l'échelle. **[V-C]**
+
+**Choix.** Une file centrale, alimentée par les profils actifs, exécutée sur le thread serveur.
+
+**Alternatives.** Un tick par maid ; pool parallèle pour tout ; threads par projet.
+
+**Justification.** L'état du monde n'est pas thread-safe. Un tick par maid multiplie les coûts fixes. La file centrale permet le budget, le report et la mesure. **[D]**
+
+**Conséquences.** Les calculs purs peuvent sortir du thread ; les mutations non.
+
+**Vérification.** P-03.
+
+**Statut.** Proposé, bloquant.
+
+### DEC-14 — Budget mesuré, jamais inventé
+
+**Contexte.** Les budgets de l'étude précédente n'étaient pas mesurés.
+
+**Choix.** Aucun chiffre de performance dans la documentation sans scénario, machine, version et rapport.
+
+**Alternatives.** Budget fixe en µs ; budget par maid.
+
+**Justification.** Un chiffre inventé devient une fausse exigence. La mesure seule donne une base. **[D]**
+
+**Conséquences.** La phase R14 peut ajuster le budget ; elle ne peut pas inventer.
+
+**Vérification.** S0–S5.
+
+**Statut.** Proposé, bloquant.
+
+### DEC-15 — Dégradation ordonnée
+
+**Contexte.** Un serveur chargé doit rester jouable.
+
+**Choix.** Six niveaux de dégradation, du moins visible au plus visible. Aucun travail accepté n'est perdu.
+
+**Alternatives.** Tout ou rien ; abandon des projets.
+
+**Justification.** L'abandon de travail est pire qu'un ralentissement. La dégradation progressive préserve la confiance. **[D]**
+
+**Conséquences.** Il faut un indicateur lisible.
+
+**Vérification.** P-06.
+
+**Statut.** Proposé.
+
+### DEC-16 — Trois niveaux de LOD
+
+**Contexte.** Une maid lointaine ne mérite pas le même coût qu'une maid proche.
+
+**Choix.** Plein, réduit, dormant. Le dormant ne simule rien.
+
+**Alternatives.** Deux niveaux ; aucun LOD.
+
+**Justification.** Trois niveaux couvrent les cas réels : proche du joueur, chargée mais loin, non chargée. **[D]**
+
+**Conséquences.** Le passage de niveau doit être réversible.
+
+**Vérification.** P-03.
+
+**Statut.** Proposé.
+
+### DEC-17 — Aucune simulation hors ligne
+
+**Contexte.** Simuler les maids quand le monde est fermé pose des problèmes de triche et de cohérence.
+
+**Choix.** Aucun calcul hors ligne. Les besoins reprennent à la reconnexion avec une décroissance bornée.
+
+**Alternatives.** Simulation accélérée ; simulation complète.
+
+**Justification.** Le serveur n'est pas un simulateur de vie. Une reprise bornée suffit. **[D]**
+
+**Conséquences.** Un joueur absent longtemps retrouve des maids dans un état prévisible.
+
+**Vérification.** P-01.
+
+**Statut.** Proposé.
+
+---
+
+## 5. Technologie
+
+### DEC-18 — API par capacités + adaptateurs
+
+**Contexte.** Monifactory contient plus de 200 mods. Un adaptateur par machine ne passe pas à l'échelle.
+
+**Choix.** Capacités génériques, adaptateurs par mod, cœur sans dépendance.
+
+**Alternatives.** Adaptateur par machine ; dépendance directe à GT et AE2.
+
+**Justification.** Les capabilities Forge couvrent les coffres, GT, Ender IO et Thermal. Les adaptateurs ajoutent seulement ce que les capabilities ne donnent pas. **[V-C]**
+
+**Conséquences.** Les adaptateurs doivent être isolés et testés séparément.
+
+**Vérification.** P-04, P-05.
+
+**Statut.** Proposé, bloquant.
+
+### DEC-19 — GT limité à l'API publique
+
+**Contexte.** GT expose `IWorkable`, `IControllable`, `IEnergyContainer`, `ICoverable`, mais pas de setter public de recette. **[V-C]**
+
+**Choix.** Lire l'état, transférer, activer/désactiver, gérer les covers. Ne pas forcer de recette.
+
+**Alternatives.** Accès aux champs internes ; mixin ; réflexion.
+
+**Justification.** Les champs internes changent entre versions. Une recette forcée contourne la progression du pack. **[D]**
+
+**Conséquences.** Un projet qui dépend d'une recette précise doit configurer la machine par le circuit, si un jour un setter public existe.
+
+**Vérification.** P-04.
+
+**Statut.** Proposé.
+
+### DEC-20 — AE2 via bloc hôte et `MEStorage`
+
+**Contexte.** Une entité ne peut pas joindre un réseau AE2. Une ME Interface n'expose pas `IItemHandler`. **[V-C]**
+
+**Choix.** Bloc passerelle Miyabi (ou hôte AE2 existant) + `MEStorage` + `AEKey`.
+
+**Alternatives.** `IItemHandler` sur une interface ; faux joueur ; terminal sans fil interne.
+
+**Justification.** C'est la seule voie publique vérifiée. Le faux joueur est refusé par TLM et contourne les protections. **[V-C]**
+
+**Conséquences.** Un bloc de plus à enregistrer et à sécuriser.
+
+**Vérification.** P-05.
+
+**Statut.** Proposé.
+
+### DEC-21 — Autorisation portée par Miyabi
+
+**Contexte.** AE2 1.20.1 n'a plus de système de sécurité. **[V-C]**
+
+**Choix.** Enrôlement explicite, niveaux de capacité, claims, journal.
+
+**Alternatives.** Faire confiance à AE2 ; faire confiance au joueur ; aucun contrôle.
+
+**Justification.** AE2 ne refuse rien. Sans contrôle Miyabi, un compagnon peut vider un réseau. **[V-C]**
+
+**Conséquences.** L'enrôlement est obligatoire, même pour un réseau ami.
+
+**Vérification.** P-10.
+
+**Statut.** Proposé, sécurité.
+
+### DEC-22 — Pas de pilotage XNet/Pipez/LaserIO
+
+**Contexte.** XNet n'expose que l'enregistrement de canaux. Pipez et LaserIO n'ont pas d'API de pilotage vérifiée. **[V-C]** / **[H]**
+
+**Choix.** Ne pas promettre le pilotage. Utiliser les blocs comme endpoints.
+
+**Alternatives.** Développer un adaptateur profond ; ignorer ces mods.
+
+**Justification.** Promettre l'impossible est pire que ne pas promettre. Les endpoints suffisent pour la plupart des tâches. **[D]**
+
+**Conséquences.** Un joueur qui attend le contrôle de XNet doit être informé.
+
+**Vérification.** P-04 (endpoints).
+
+**Statut.** Proposé.
+
+### DEC-23 — Dépendances optionnelles isolées
+
+**Contexte.** Le pack peut changer de version ou retirer un mod.
+
+**Choix.** `compileOnly`, classes isolées, chargement conditionnel, vérification de version.
+
+**Alternatives.** `implementation` partout ; un jar par mod.
+
+**Justification.** Une dépendance dure casse le chargement. Un jar par mod multiplie la maintenance. L'isolation donne la sûreté sans le coût. **[D]**
+
+**Conséquences.** Le build doit empêcher les imports croisés.
+
+**Vérification.** R1, R11.
+
+**Statut.** Proposé.
+
+---
+
+## 6. Données, réseau, produit
+
+### DEC-24 — Canal réseau Miyabi
+
+**Contexte.** TLM n'expose pas d'enregistrement dans son canal. **[V-C]**
+
+**Choix.** Canal `miyabi:main`, versionné, C2S/S2C, pagination, limitation de débit.
+
+**Alternatives.** Réutiliser le canal TLM ; passer par les données d'entité.
+
+**Justification.** Le canal TLM est fermé. Les données d'entité ne conviennent pas aux volumes. **[V-C]**
+
+**Conséquences.** Un protocole à maintenir et à versionner.
+
+**Vérification.** R13.
+
+**Statut.** Proposé.
+
+### DEC-25 — Journal et idempotence
+
+**Contexte.** Un crash au milieu d'une action peut doubler une consommation.
+
+**Choix.** Journal d'intention, d'effet et de résultat ; rejeu idempotent ; postcondition.
+
+**Alternatives.** Sauvegarde unique en fin de projet ; aucune reprise.
+
+**Justification.** Sans journal, un crash perd l'état. Sans idempotence, le rejeu double. **[D]**
+
+**Conséquences.** Coût d'écriture à borner.
+
+**Vérification.** P-07, P-11.
+
+**Statut.** Proposé.
+
+### DEC-26 — Propriétaire et permissions
+
+**Contexte.** Un serveur peut héberger plusieurs maisonnées.
+
+**Choix.** Profil lié au propriétaire ; droits par endpoint ; boutons et écrans filtrés.
+
+**Alternatives.** Tout le monde voit tout ; tout le monde agit.
+
+**Justification.** La vie privée et la sécurité des machines l'exigent. **[D]**
+
+**Conséquences.** Les tests multijoueurs sont obligatoires.
+
+**Vérification.** P-10.
+
+**Statut.** Proposé.
+
+### DEC-27 — Assets originaux seulement
+
+**Contexte.** Les assets TLM sont CC BY-NC-SA 4.0. Le code est MIT. **[V-C]**
+
+**Choix.** Aucun asset TLM redistribué. Assets Miyabi originaux ou compatibles. Attribution du code MIT.
+
+**Alternatives.** Réutiliser les modèles TLM ; les modifier.
+
+**Justification.** La clause NC interdit un usage commercial et la clause SA impose le partage. La réutilisation créerait une dépendance juridique. **[V-C]**
+
+**Conséquences.** Un travail d'art est nécessaire.
+
+**Vérification.** Revue NOTICE.
+
+**Statut.** Proposé, licence.
+
+### DEC-28 — Contenu en datapack
+
+**Contexte.** Les métiers, méthodes et mappings changent souvent.
+
+**Choix.** Métiers, compétences, méthodes HTN et mappings en datapack, validés au chargement.
+
+**Alternatives.** Tout en Java ; tout en KubeJS.
+
+**Justification.** Le datapack permet l'itération sans recompiler et la compatibilité avec les packs. KubeJS reste optionnel. **[D]**
+
+**Conséquences.** Il faut un validateur et des messages d'erreur clairs.
+
+**Vérification.** R6.
+
+**Statut.** Proposé.
+
+### DEC-29 — Monifactory = validation finale
+
+**Contexte.** Le pack ne contient pas TLM et il est lourd à démarrer. **[V-C]**
+
+**Choix.** Monifactory est l'environnement de **validation finale**, pas une dépendance et pas l'environnement de test quotidien. Miyabi fonctionne sans le pack, avec moins de fonctions.
+
+**Alternatives.** Dépendre du pack ; ignorer le pack ; tester dans le pack à chaque phase.
+
+**Justification.** Une dépendance au pack interdit les autres usages. L'ignorer rate la cible principale. Tester dans le pack à chaque phase ralentit la boucle et mélange les causes. **[D]**
+
+**Conséquences.** E0 et E1 servent au développement. E2 sert à l'acceptation, en R14. Le risque d'intégration tardive est accepté et documenté.
+
+**Vérification.** VAL-026, en R14.
+
+**Statut.** Proposé, précisé par DEC-32.
+
+### DEC-30 — API versionnée
+
+**Contexte.** TLM n'a pas d'API versionnée. **[V-C]**
+
+**Choix.** Miyabi expose une version d'API, des événements stables et une politique de dépréciation.
+
+**Alternatives.** Aucune API publique ; API non versionnée.
+
+**Justification.** Une API non versionnée casse les addons tiers. Une API absente limite l'écosystème. **[D]**
+
+**Conséquences.** Un test de compatibilité à chaque version.
+
+**Vérification.** R14.
+
+**Statut.** Proposé.
+
+### DEC-31 — TLMAdditionExample comme base de départ
+
+**Contexte.** L'exemple officiel fournit un build ForgeGradle 1.20.1, un point d'entrée `@Mod` + `@LittleMaidExtension`, et quatre patrons d'intégration. Il compile contre TLM 1.3.5 et contre 1.5.3. Il ne fournit ni configuration, ni réseau, ni persistance, ni interface, ni tests, et il ne déclare pas TLM comme dépendance. **[V-C]** + **[V-X]**
+
+**Choix.** Utiliser l'exemple comme **modèle de démarrage**. Reprendre le build, le `mods.toml`, le double point d'entrée et les patrons d'enregistrement. Ne pas le prendre comme dépendance. Ne pas copier ses classes vides. Rester sur un seul projet Gradle, avec les modules M-00 à M-15 en paquets.
+
+**Alternatives.** Projet vierge écrit à la main ; fork de l'exemple ; dépendance à l'exemple ; multi-projets Gradle dès le départ.
+
+**Justification.** L'exemple encode l'ordre d'initialisation réel de TLM : extensions scannées pendant `FMLCommonSetupEvent`, après les `@Mod`. Le réécrire à la main exposerait à des erreurs de timing. Le reprendre comme dépendance n'a pas de sens : ce n'est pas une bibliothèque. Le multi-projets complique ForgeGradle sans bénéfice prouvé. **[V-C]** + **[D]**
+
+**Conséquences.** Les noms et paquets changent. La version TLM passe à 1.5.3. Une dépendance obligatoire est ajoutée. Les frontières de paquets sont vérifiées par une tâche Gradle. Le client est isolé. Le constructeur de l'extension est défensif. L'attribution MIT est conservée pour les fichiers repris.
+
+**Vérification.** R1 (build et garde-fou), P-00 (chargement réel), P-01 (dépendance et identité), P-02 (tâche).
+
+**Statut.** **Acceptée** le 12 décembre 2026 par le porteur du projet.
+
+### DEC-32 — Tests de développement hors Monifactory
+
+**Contexte.** Monifactory contient 223 mods et demande un démarrage long. Les tests de développement ont besoin d'une boucle courte et d'une cause unique. Le porteur a décidé que Monifactory ne serait lancé qu'à la fin, pour vérifier le mod terminé.
+
+**Choix.** Tous les tests de développement se font dans **E0** (Forge + TLM 1.5.3) ou **E1** (E0 + GTCEu ou AE2 + FTB Chunks et ses dépendances). **E2** (Monifactory complet + TLM + Miyabi) n'est lancé qu'en R14, après la fin des fonctionnalités.
+
+**Alternatives.** Tester dans Monifactory à chaque phase ; ne jamais tester dans le pack ; tester dans un pack réduit permanent.
+
+**Justification.** E0 isole les erreurs de Miyabi et de TLM. E1 isole les adaptateurs avec les versions exactes du pack. E2 garde la vérité du pack pour la fin. La boucle de développement reste courte. **[D]**
+
+**Conséquences.**
+
+1. R0 ne lance pas Monifactory. Il prépare E0 et une checklist de compatibilité.
+2. R11 et R12 testent GTCEu, AE2 et les claims dans E1, aux versions du pack.
+3. R14 porte la validation E2 et l'entrée VAL-026.
+4. Le risque d'intégration tardive est accepté. Il est réduit par la checklist, les versions exactes et une durée de validation suffisante.
+
+**Vérification.** VAL-026. Aucun lancement de Monifactory avant R14.
+
+**Statut.** **Acceptée** le 12 décembre 2026 par le porteur du projet.
+
+| Ordre | Décision | Pourquoi |
+|---|---|---|
+| 1 | DEC-01, DEC-02, DEC-03 | déterminent la forme du projet |
+| 2 | DEC-05, DEC-06 | déterminent l'identité |
+| 3 | DEC-13, DEC-14 | déterminent la performance |
+| 4 | DEC-18, DEC-20, DEC-21 | déterminent la technologie |
+| 5 | DEC-27 | détermine le travail artistique |
+
+**Règle** : aucune phase ne commence si une décision bloquante de son périmètre n'est pas tranchée.
+
+---
+
+## 8. Journal de travail
+
+Ce journal remplace `RAPPORT.md` pour la nouvelle étude. L'ancien journal 26.1.2 est archivé dans `ARCHIVE_26.1.2/`.
+
+### 8.1 Décision du 12 décembre 2026 — DEC-31
+
+| Champ | Contenu |
+|---|---|
+| Décision | Utiliser TLMAdditionExample comme base technique de départ |
+| Portée | Build, point d'entrée, patrons d'enregistrement |
+| Hors portée | Profil, intelligence, projets, technologie, interface |
+| Statut | Acceptée par le porteur du projet |
+| Preuves | Compilation de l'exemple contre TLM 1.3.5 et 1.5.3 **[V-X]** |
+
+**Justification.** L'exemple est la seule base officielle qui montre l'ordre réel d'initialisation d'un addon TLM. Il compile contre 1.5.3. Il réduit le risque de démarrage sans limiter les systèmes Miyabi.
+
+**Conséquences sur l'architecture.**
+
+1. Un seul projet Gradle. Les modules M-00 à M-15 deviennent des paquets.
+2. `bootstrap` est le seul paquet qui importe TLM.
+3. La dépendance TLM devient obligatoire dans `mods.toml`.
+4. La version TLM passe de 1.3.5 à 1.5.3.
+5. Le code client est isolé derrière `@OnlyIn`.
+6. Le constructeur de l'extension est défensif : aucune exception ne doit remonter.
+7. Une tâche Gradle vérifie les frontières de paquets.
+
+**Éléments encore à vérifier.**
+
+- La plage de version est-elle acceptée par Forge avec le qualificatif TLM ? Tester `[1.5,1.6)`, avec repli sur `[1.5.3-forge,1.6)`.
+- L'extension se charge-t-elle sur un serveur dédié avec les méthodes client ?
+- Le jar compile-t-il dans une CI propre, sans cache CurseMaven ?
+- La tâche Miyabi cohabite-t-elle avec les tâches TLM ?
+- Le garde-fou de paquets détecte-t-il réellement une violation ?
+
+**Prochaines étapes.**
+
+1. R1 : créer le projet à partir de l'exemple, renommer, épingler 1.5.3, ajouter la dépendance et le garde-fou.
+2. P-00 : charger TLM + Miyabi dans E0, client et serveur.
+3. P-01 : capability, profil, persistance.
+4. P-02 : tâche Miyabi et cerveau.
+
+---
+
+### 8.2 Auto-audit de cette mise à jour
+
+**Vérifié dans le code ou par compilation.**
+
+- Structure de l'exemple : 6 classes, build, `mods.toml`, licence MIT. **[V-C]**
+- Mécanisme de découverte : `FMLCommonSetupEvent` → `modApiInit` → scan ASM → `newInstance()`. **[V-C]**
+- Ordre : extension instanciée après les constructeurs `@Mod`. **[V-C]**
+- Erreurs de chargement journalisées, exceptions d'exécution non attrapées. **[V-C]**
+- Compilation de l'exemple contre TLM 1.3.5 et 1.5.3. **[V-X]**
+- Absence de TLM dans Monifactory. **[V-C]**
+
+**Hypothèses non vérifiées.**
+
+- Chargement réel dans E0, client et serveur. **[H]**
+- Validation finale dans Monifactory (E2), en R14. **[H]**
+- Comportement du nettoyage client/serveur de Forge sur les méthodes `@OnlyIn`. **[H]**
+- Acceptation de la plage de version TLM par Forge. **[H]**
+- Fonctionnement de la tâche `checkMiyabiBoundaries`. **[P]**
+- Compatibilité de Forge 47.4.28 avec TLM 1.5.3 en jeu. **[H]**
+- Disponibilité de CurseMaven en CI propre. **[H]**
+- Choix de licence MIT pour le code Miyabi : proposition, pas décision. **[P]**
+- Nom de paquet `com.miyabi.companion` : provisoire. **[P]**
+
+**Points faibles de cette mise à jour.**
+
+1. Aucun test en jeu. Le rapport décrit un mécanisme, pas un comportement observé.
+2. La proposition « un seul projet Gradle » est un choix de simplicité, pas une mesure.
+3. La structure de paquets n'a pas été validée par un build réel.
+4. Le pin CurseMaven 8061847 a compilé, mais le jar n'a pas été chargé.
+5. L'audit ne couvre pas l'API IA de TLM 1.5.x, hors périmètre.
+
+**Contradictions corrigées pendant l'audit.**
+
+- Ancienne roadmap : « build multi-modules » remplacé par un projet unique et des paquets.
+- Ancien document technologie : modules Gradle remplacés par des paquets.
+- Références de lignes TLM corrigées après vérification.
+
+**Prochaine vérification nécessaire.** P-00, puis R1. Tant que P-00 n'a pas produit de journal, le statut reste « hypothèse ». **[H]**
+
+---
+
+### 8.3 Décision du 12 décembre 2026 — DEC-32
+
+| Champ | Contenu |
+|---|---|
+| Décision | Tester hors Monifactory pendant le développement ; valider dans le pack à la fin |
+| Portée | Tous les tests R0–R13 |
+| Exception | R14 : Monifactory complet |
+| Statut | Acceptée par le porteur du projet |
+
+**Justification.** La boucle de développement reste courte. Les erreurs Miyabi ne se mélangent pas aux 223 mods du pack. Les adaptateurs se testent quand même aux versions exactes du pack, dans E1.
+
+**Conséquences.**
+
+1. R0 prépare E0 et une checklist, sans lancer le pack.
+2. R11 et R12 utilisent E1.
+3. R14 utilise E2 et porte VAL-026.
+4. Le risque d'intégration tardive est accepté.
+
+**Éléments encore à vérifier.**
+
+- E0 suffit-il pour toutes les fonctions hors technologie ?
+- E1 reproduit-il assez fidèlement GTCEu et AE2 du pack ?
+- Combien de temps faut-il prévoir pour E2 ?
+- Le pack démarre-t-il avec TLM et Miyabi sans conflit ?
+
+**Prochaines étapes.**
+
+1. R0 : préparer E0 et la checklist.
+2. R11–R12 : préparer E1.
+3. R14 : préparer E2 et VAL-026.
+
+### 8.4 Vérification des dépendances — 12 décembre 2026
+
+| Élément | Résultat | Preuve |
+|---|---|---|
+| TLM 1.5.3, dépendances obligatoires | Forge `[46,)`, Minecraft `[1.20,1.20.2)` | `mods.toml` du jar 8061847 **[V-C]** |
+| Curios | optionnel | `CompatRegistry` garde `CuriosCompat::init` par `ModList.isLoaded` **[V-C]** |
+| FTB Chunks du pack | 2001.3.8, fichier 8216874 | manifeste + jar **[V-W]** |
+| Dépendances FTB Chunks | Architectury 9.2.14, FTB Library 2001.2.13, FTB Teams 2001.3.2 | `mods.toml` + manifeste **[V-W]** |
+
+**Conséquences.** E0 reste Forge + TLM. E1 ajoute FTB Chunks et sa chaîne pour tester les claims en G11 et G12. Aucun mod supplémentaire n'est obligatoire pour démarrer TLM.
+
+### 8.5 Document de montage E0/E1 — 12 décembre 2026
+
+| Champ | Contenu |
+|---|---|
+| Fichier | `MONTAGE_E0_E1.md`, 7e livrable à la racine, demandé par le porteur |
+| Contenu | 9 fichiers, versions, SHA-1, dossiers, `server.properties`, mémoire |
+| Variantes | E0, E1-GT, E1-AE2 |
+| Preuves | `mods.toml`, manifeste 0.14.1, CFWidget, `sha1sum` |
+| Lancement | aucun |
+
+**Points vérifiés.** GTCEu 7.5.3 embarque LDLib et Configuration. MoniLabs 0.24.5 exige GTCEu et embarque AE2. AE2 exige GuideME 20.1.15, jar séparé. FTB Chunks 2001.3.8 exige Architectury, FTB Library et FTB Teams.
+
+**Points non vérifiés.** Installation Forge, lancement client ou serveur, comportement des claims, réglages internes de FTB Chunks.
+
+### 8.6 Manifeste 0.14.1 et protocole de claims — 12 décembre 2026
+
+| Champ | Contenu |
+|---|---|
+| Fichier | `PROTOCOLE_CLAIMS_E1.md`, 8e livrable à la racine |
+| Manifeste | zip client 10180387, SHA-1 `8a06cc4df358008d8fddc4b7f990ec44187d0f10`, 222 entrées |
+| Correction | MoniLabs 0.24.7, fichier 10143894, SHA-1 `37355e6279641f287b0a6b5e97683b0f842d577f` |
+| Preuves | `mods.toml`, `metadata.json`, bytecode de `ClaimedChunkManagerImpl` |
+| Lancement | aucun |
+
+**Points vérifiés.** Le manifeste 0.14.1 déclare Forge 47.4.28 et 222 entrées. TLM n'y figure pas. Les fichiers des six autres mods de E1 sont inchangés. MoniLabs 0.24.7 exige GTCEu `[7.5.2,)` et embarque AE2 `15.4.10-cosmolite.36`, MixinExtras 0.5.3 et MixinSquared 0.3.7-beta.1.
+
+**Point nouveau.** `ClaimedChunkManagerImpl.shouldPreventInteraction` retourne `false` pour une entité qui n'est pas un `ServerPlayer`. FTB Chunks ne protège donc pas une maid. Le garde hors claim doit être dans Miyabi, avec `getChunk` et `ChunkTeamData.isTeamMember`.
+
+**Écart de comptage.** L'audit mentionne 223 mods pour 0.14.0. Le manifeste 0.14.1 contient 222 entrées `files`. L'écart n'est pas expliqué et ne change pas E1.
+
+**Points non vérifiés.** Aucun test en jeu, aucun claim créé, aucune commande `/ftbchunks` exécutée. Les noms d'équipe et les arguments de `claim_as` se confirment au premier essai.
+
+### 8.7 Montage E0 et E1 exécuté — 12 décembre 2026
+
+| Champ | Contenu |
+|---|---|
+| Dossiers | `test-envs/downloads`, `E0`, `E1-GT`, `E1-AE2` |
+| Téléchargements | 8 jars et l'installateur Forge, tailles et SHA-1 conformes |
+| Serveurs | Forge 47.4.28 dans les trois `server/`, 96 bibliothèques chacun |
+| Clients | instances Prism, 66 bibliothèques, versions 1.20.1 et 1.20.1-forge-47.4.28 |
+| Mods | E0 1/1, E1-GT 6/6, E1-AE2 8/8, client/serveur, aucun doublon |
+| Réglages | `eula=true`, ports 25565/25566/25567, mémoire 4 Go E0 et 6 Go E1 |
+| Lancement | aucun |
+
+**Points vérifiés [V-X].** `sha1sum -c` retourne OK pour les neuf fichiers. Les trois serveurs affichent `The server installed successfully`. Les trois clients affichent `Successfully installed client into launcher`. Java 17.0.21.1. Aucun jar AE2 ou GuideME dans E1-GT. Aucun doublon dans un dossier `mods/`.
+
+**Choix nouveau.** Le client est une instance Prism Launcher, sur indication du porteur. Le dossier de jeu devient `client/.minecraft`, donc les mods vont dans `.minecraft/mods`. Les ports des trois serveurs diffèrent pour qu'ils puissent tourner ensemble.
+
+**Point d'attention.** Forge refuse `--installClient` sans `launcher_profiles.json` dans le dossier cible. Il faut créer ce fichier minimal avant l'installation.
+
+**Points non vérifiés.** Aucun lancement client ou serveur, aucun fichier `config/` généré, aucun test de claim, aucune ouverture des instances par Prism Launcher.
+
+### 8.8 R1 — projet Gradle créé — 12 décembre 2026
+
+| Champ | Contenu |
+|---|---|
+| Projet | racine du dépôt, Gradle 8.8, ForgeGradle 6.0.54, Parchment 2023.08.20-1.20.1 |
+| Identité | `com.miyabi.companion`, mod id `miyabi`, version `0.1.0-alpha` |
+| TLM | `curse.maven:touhou-little-maid-355044:8061847`, `mods.toml` `[1.5,1.6)`, `AFTER` |
+| Classes | `Miyabi` (@Mod), `bootstrap/MiyabiExtension` (@LittleMaidExtension) |
+| Garde-fou | `checkMiyabiBoundaries`, branché sur `check` |
+| Build | `BUILD SUCCESSFUL in 1m 11s` |
+| Lancement | aucun |
+
+**Points vérifiés [V-X].** Le jar `build/libs/miyabi-1.20.1-forge-0.1.0-alpha.jar` contient `Miyabi.class`, `bootstrap/MiyabiExtension.class`, `mods.toml` avec la dépendance TLM. Le cache Gradle contient `curse.maven/touhou-little-maid-355044/8061847`, SHA-1 `9097a2a57e7ed639bca072dd62e4a9257e86db89`, identique au jar du montage. Une violation provoquée (import TLM dans `core`) fait échouer `checkMiyabiBoundaries` avec le code 1 et un message qui nomme le fichier et la ligne.
+
+**Point nouveau — ILittleMaid.** L'interface 1.5.3 déclare 22 méthodes, toutes avec un corps par défaut (drapeaux `ACC_PUBLIC` sans `ACC_ABSTRACT`). L'exemple n'en surcharge que 5 et compile contre 8061847 : `BUILD SUCCESSFUL in 49s`. Miyabi surcharge les 22 pour rendre la surface explicite, dont 5 en `@OnlyIn(Dist.CLIENT)`.
+
+**Point nouveau — frontière client.** `bootstrap` importe `net.minecraft.client` pour les signatures client de `ILittleMaid`. La règle du garde-fou autorise ce paquet en plus de `client`. À revoir si TLM sépare un jour l'interface client.
+
+**Risque de reproductibilité.** Le plugin Parchment résout `1.2.0.7-dev-SNAPSHOT` ; aucune version stable n'est visible dans le cache. La version dynamique reste, faute de mieux. ForgeGradle est fixé à 6.0.54.
+
+**Points non vérifiés.** Aucun lancement client ou serveur, aucun test JUnit, aucune CI, aucune arborescence M-00 à M-15, aucun comportement sans TLM.
+
+### 8.9 Relecture du socle R1 — 12 décembre 2026
+
+| Champ | Contenu |
+|---|---|
+| Build | allégé : plugins `eclipse` et `idea`, bloc `idea`, `copyIdeResources`, runs `gameTestServer` et `data`, propriétés Mixin, `jvmArgs`, journalisation, `src/generated/resources`, expansion de `pack.mcmeta` retirés |
+| Garde-fou | 4 règles, une seule boucle, pas de relance forcée ; règle « serveur interdit dans `client` » retirée |
+| Version | `Miyabi.version()` lit `Implementation-Version` du manifeste, repli `dev` |
+| Build | `BUILD SUCCESSFUL in 42s` |
+
+**Points vérifiés [V-X].** Le manifeste du jar contient `Implementation-Version: 0.1.0-alpha`. Une violation provoquée échoue toujours avec le code 1 et nomme le fichier et la ligne. Après retrait, la tâche affiche `checkMiyabiBoundaries : OK`.
+
+**Raison.** Le socle doit rester lisible. Les blocs retirés ne servaient à rien : Gradle applique déjà `eclipse` et `idea`, aucun test de jeu n'existe, aucun Mixin n'est déclaré, aucun datagen n'est branché. Une règle de frontière non utile coûte plus qu'elle ne protège.
+
+**Conséquence.** Le retour du datagen ou d'un Mixin demandera de rétablir un bloc, pas de réécrire le build.
+
+### 8.10 P-00, partie serveur — 12 décembre 2026
+
+| Champ | Contenu |
+|---|---|
+| Instance | E0, serveur dédié, Forge 47.4.28 |
+| Mods | TLM 1.5.3 (8061847) et `miyabi-1.20.1-forge-0.1.0-alpha.jar` |
+| Lignes | `Miyabi Companion 0.1.0-alpha starting`, `Miyabi extension loaded`, `Done (64.068s)` |
+| Arrêt | processus terminé, code 1 |
+| Client | non lancé |
+
+**Points vérifiés [V-X].** Le serveur démarre, TLM charge son pack par défaut, Miyabi lit sa version dans le manifeste (`0.1.0-alpha`) et l'extension est instanciée après l'initialisation de TLM.
+
+**Avertissements observés, sans gravité en E0.** La table de butin `grant_book_on_first_join` est refusée car `patchouli:guide_book` est absent (dépendance optionnelle de TLM). La recette `memorizable_gensokyo` est ignorée, son sérialiseur est nul. Les fichiers de configuration affichent `not correct. Correcting` au premier lancement. Le serveur signale `Can't keep up` pendant la génération du monde.
+
+**Point de méthode.** La commande `stop` envoyée sur l'entrée standard n'a pas été lue par la console du serveur. L'arrêt s'est fait par terminaison du processus, sans sauvegarde propre. Pour les prochaines sessions : activer RCON ou lancer le serveur dans un terminal interactif.
+
+**Non vérifié.** Client, interactions, sauvegarde, rechargement, reconnexion.
+
+### 8.11 Arrêt propre par RCON — 12 décembre 2026
+
+| Champ | Contenu |
+|---|---|
+| Réglages | `enable-rcon=true`, `rcon.port=25575`, `rcon.password=miyabi-e0-rcon` |
+| Outil | `test-envs/rcon_stop.py`, Python 3.14.7, bibliothèque standard seule |
+| Preuve | `Stopping server`, `Saving worlds`, `All dimensions are saved`, code de sortie 0 |
+
+**Raison.** L'arrêt forcé du 12 décembre n'a pas sauvegardé le monde. RCON donne un arrêt propre sans terminal interactif.
+
+**Détail.** Minecraft réécrit `server.properties` au premier démarrage et ajoute toutes les clés avec leurs valeurs par défaut. Les valeurs RCON se modifient après ce premier démarrage, sur place.
+
+**Sécurité.** RCON écoute sur `127.0.0.1` seulement. Le mot de passe est local et ne protège rien hors de la machine.
+
+**Non vérifié.** Client, interactions, sauvegarde à chaud, redémarrage.
+
+### 8.12 Instance E0 liée à Prism Launcher — 12 décembre 2026
+
+| Champ | Contenu |
+|---|---|
+| Lien | `...\PrismLauncher\instances\Miyabi E0` → `test-envs/E0/client` |
+| Type | jonction de dossier Windows, créée sans droit administrateur |
+| Java | instance forcée sur le JDK 17 Temurin |
+| Mémoire | 2048 Mo mini, 4096 Mo maxi |
+
+**Raison.** Prism lit ses instances dans son propre dossier. Une jonction évite une seconde copie de 314 Mo et évite deux versions des mods qui divergent.
+
+**Vérifié [V-X].** La jonction existe, `instance.cfg` et `mmc-pack.json` sont vus à travers, les deux jars sont dans `.minecraft/mods`.
+
+**Limite.** Si le dossier du projet change de place, la jonction casse. Il faudra la recréer.
+
+**Non vérifié.** Aucun lancement par Prism, aucun affichage de l'instance dans le launcher.
+
+### 8.13 P-00, partie client — 12 décembre 2026
+
+| Champ | Contenu |
+|---|---|
+| Lanceur | Prism Launcher, instance `Miyabi E0` liée à `test-envs/E0/client` |
+| Mods | TLM 1.5.3 et Miyabi `0.1.0-alpha` |
+| Lignes | `Miyabi Companion 0.1.0-alpha starting`, `Miyabi extension loaded` |
+| Erreur | table de butin Patchouli, identique au serveur |
+| Monde | aucun |
+
+**Points vérifiés [V-X].** Le client démarre, Forge 47.4.28 charge les deux mods, TLM initialise son pack commun (`common default pack init`), l'extension Miyabi est instanciée sur le thread de rendu. Le journal est `test-envs/E0/client/.minecraft/logs/latest.log`.
+
+**Observation.** Côté client, `Miyabi extension loaded` arrive après le chargement des ressources TLM, sur le thread de rendu. Côté serveur, la même ligne arrive sur `main`. L'ordre relatif à TLM reste le même.
+
+**Reste pour P-00.** Monde, apparition d'une maid, interaction, sauvegarde, rechargement, reconnexion, comportement sans TLM.
+
+### 8.14 P-00, bilan des essais — 12 décembre 2026
+
+Trois sessions client, lues dans les journaux.
+
+| Session | Mods | Résultat |
+|---|---|---|
+| 20:09–20:17 | TLM + Miyabi | monde `New World` créé à 20:12, sauvegarde complète, `Stopping!` |
+| 21:17–21:23 | TLM + Miyabi | monde rechargé à 21:21, sauvegarde complète à 21:23 |
+| 21:24–21:50 | Miyabi seul | refus de chargement, rapport de crash `crash-2026-12-12_21.24.30-fml.txt` |
+
+**Sauvegarde [V-X].** Les deux sessions jouées finissent par `Saving worlds` puis `All dimensions are saved`, y compris `DIM-1` et `DIM1`. Le monde se recharge ensuite sans erreur.
+
+**Cas sans TLM [V-X].** Forge refuse de charger et écrit : `Mod ID: 'touhou_little_maid', Requested by: 'miyabi', Expected range: '[1.5,1.6)', Actual version: '[MISSING]'`. Le jeu s'arrête sur l'écran d'erreur FML.
+
+**Décision DEC-33 (12 décembre 2026).** TLM reste une dépendance obligatoire. Le critère du cas sans TLM devient : message clair, arrêt net, aucun monde corrompu. Le jeu ne démarre pas, mais le message nomme le mod manquant et la plage `[1.5,1.6)`. Un chargement partiel de Miyabi sans TLM est écarté : `MiyabiExtension` implémente une interface de TLM et ne peut pas exister sans elle.
+
+**Motif.** Un addon sans son socle n'a rien à faire. Un mode dégradé demanderait une garde avant chaque point d'entrée TLM et donnerait un mod qui ne fait presque rien.
+
+**Multijoueur [V-X].** Serveur E0 prêt à 21:55:09. Client Prism connecté à 22:00:23 depuis `127.0.0.1`, déconnecté à 22:00:57 (`left the game`), reconnecté à 22:01:07. La reconnexion fonctionne. Un premier essai sur `fe80::1e12:…` a été refusé : le nom résolvait en IPv6, le serveur n'écoute que sur `127.0.0.1`. Arrêt propre par RCON à 22:01:49, code 0, `All dimensions are saved`.
+
+**Charge.** `Can't keep up` à 22:00:57 (16,3 s de retard) et à 22:01:28 (2,1 s). Serveur et client tournent sur la même machine : i5-10310U, 4 cœurs, 4 Go pour le client. Ce n'est pas un défaut de Miyabi.
+
+**Non vérifié.** Aucune trace de maid ni d'interaction dans les journaux. Ces points reposent sur l'essai manuel de l'utilisateur.
+
+**Intégrité.** TLM dans le client : SHA-1 `9097a2a5…`, le même que la copie de référence.
+
+### 8.15 Arborescence des modules, JUnit 5 et CI — 12 décembre 2026
+
+| Champ | Contenu |
+|---|---|
+| Paquets | 19 : `bootstrap`, `core`, `profile`, `persist`, `sim`, `mind`, `projects`, `world`, `actor`, `tech/api`, `tech/forge`, `tech/gt`, `tech/ae2`, `content`, `net`, `client`, `compat`, `api`, `tools` |
+| Contenu | un `package-info.java` par paquet : module, rôle, dépendances, imports interdits |
+| Tests | JUnit 5.10.2, `PackageLayoutTest`, 2 tests, 0,099 s |
+| CI | `.github/workflows/build.yml`, JDK 17 Temurin, `./gradlew build --no-daemon` |
+| Preuve | `BUILD SUCCESSFUL in 1m 27s`, `checkMiyabiBoundaries : OK`, 2 tests, 0 échec |
+
+**Raison.** Les modules M-00 à M-15 sont des paquets d'un seul projet Gradle, pas des projets séparés (ARCHITECTURE §3). Le `package-info.java` place la frontière là où on la lit.
+
+**Tests.** Ils vérifient la présence des 19 paquets et la bonne déclaration de chacun. Aucun chargement de Minecraft : 0,099 s pour deux tests.
+
+**Limite.** La CI n'a pas encore tourné. Le dossier n'est pas un dépôt git et n'a pas de dépôt distant. Le fichier de workflow est prêt.
+
+---
+
+**Statut** : 33 décisions, 3 acceptées (DEC-31, DEC-32, DEC-33), 0 vérifiée en jeu.
