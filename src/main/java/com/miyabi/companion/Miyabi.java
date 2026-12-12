@@ -1,5 +1,6 @@
 package com.miyabi.companion;
 
+import com.miyabi.companion.net.MiyabiNetwork;
 import com.mojang.logging.LogUtils;
 import net.minecraftforge.fml.common.Mod;
 import org.slf4j.Logger;
@@ -17,6 +18,7 @@ public final class Miyabi {
 
     public Miyabi() {
         LOGGER.info("Miyabi Companion {} starting", version());
+        MiyabiNetwork.register();
     }
 
     /**

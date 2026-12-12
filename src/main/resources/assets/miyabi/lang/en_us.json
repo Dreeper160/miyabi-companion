@@ -1,4 +1,10 @@
 {
   "mod.miyabi.name": "Miyabi Companion",
-  "task.miyabi.companion": "Miyabi"
+  "task.miyabi.companion": "Miyabi",
+  "gui.miyabi.button": "Miyabi",
+  "gui.miyabi.profile.title": "Miyabi Profile",
+  "gui.miyabi.loading": "Loading...",
+  "gui.miyabi.missing": "Profile absent from the save",
+  "gui.miyabi.protocol": "Client and server versions differ",
+  "gui.miyabi.invalid": "Profile unreadable"
 }

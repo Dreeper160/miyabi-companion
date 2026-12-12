@@ -1133,6 +1133,33 @@ Les neuf documents Markdown actifs passent de la racine à `docs_ia/`. `ARCHIVE_
 - Nom, icône et position dans l'interface TLM : non regardés.
 - Session d'une heure : pas faite. Le critère « les comportements ne cassent pas TLM » reste partiel.
 
+### 8.25 R3 — bouton et fiche, conception — 12 décembre 2026
+
+| Champ | Contenu |
+|---|---|
+| Bouton | `MaidContainerGuiEvent.Init`, clé `miyabi`, écran client |
+| Écran | `client/ProfileScreen`, texte repris de `ProfileReport` |
+| Canal | `miyabi:main`, version `1`, deux messages |
+| Données | demande C2S par identifiant d'entité ; réponse S2C en lecture seule |
+
+**DEC-44 — Bouton dans l'interface TLM.** Le bouton est ajouté par `MaidContainerGuiEvent.Init`, sous l'interface TLM. Il ouvre un écran Miyabi séparé. TLM n'accepte pas d'onglet ; l'architecture §13.2 le prévoyait déjà. Aucun paquet client n'est chargé sur un serveur dédié.
+
+**DEC-45 — Canal minimal dès R3.** Le canal `miyabi:main` (DEC-24) ouvre avec deux messages : `ProfileRequest` (identifiant d'entité) et `ProfileReply` (profil, miroir, capability, tâche). Le serveur refuse une cible qui n'est pas une maid ou qui est à plus de 8 blocs. Aucune écriture. Le protocole est un entier ; un client et un serveur désaccordés affichent l'alerte au lieu de lire des champs décalés.
+
+**DEC-46 — Clients sans Miyabi acceptés.** Le serveur accepte un client qui ne présente pas le canal (`NetworkRegistry.acceptMissingOr`). Le client, lui, exige la version 1 du serveur. Un joueur sans Miyabi peut donc rester connecté ; il ne voit simplement pas le bouton. Sans cette règle, le canal strict aurait refusé la connexion de tout client sans l'addon.
+
+**Hors portée.** Onglets, pagination, permissions, actions. Le canal restera en version 1 jusqu'à R13.
+
+**DEC-47 — Retour à la fiche TLM.** Le bouton était placé à `topPos + 166`, donc dans le panneau, dont l'image mesure 256 unités. Il est maintenant sous le panneau (`topPos + 260`), avec la largeur 80. À la fermeture, l'écran envoie `MaidGuiRequest` au serveur ; `MaidGuis.open` appelle `EntityMaid.openMaidGui`, le chemin officiel de TLM. La commande `/miyabi gui <cible>` fait la même chose.
+
+**Protocole 2.** La réponse ajoute `ownerName`, résolu par le cache de profils du serveur. L'écran n'affiche plus que des identifiants courts, le nom de la maid à la place des clés `model.*`, et « identique », « absent » ou l'UUID complet en cas de désaccord. Le format complet reste dans `/miyabi profile`.
+
+**Vérifié [V-X].** Compilation, 37 tests, `checkMiyabiBoundaries : OK`. Serveur E0 dédié : démarre avec le canal, aucune classe client chargée. CI du commit `47add41` (tranche 3.1) : run `49038038681`, succès.
+
+**Confirmé par l'utilisateur, 13 décembre 2026.** Le bouton, son placement sous le panneau, l'affichage compact et le retour à la fiche TLM par `Échap` fonctionnent. Protocole 2 échangé sans erreur.
+
+**Non vérifié.** Refus au-delà de 8 blocs, connexion d'un client sans Miyabi, session d'une heure.
+
 ---
 
-**Statut** : 43 décisions, 12 acceptées (DEC-31 à DEC-42), 6 vérifiées en jeu (DEC-33, DEC-38, DEC-40, DEC-41, DEC-42, DEC-43).
+**Statut** : 47 décisions, 12 acceptées (DEC-31 à DEC-42), 6 vérifiées en jeu (DEC-33, DEC-38, DEC-40, DEC-41, DEC-42, DEC-43).

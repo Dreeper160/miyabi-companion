@@ -1,6 +1,7 @@
 package com.miyabi.companion.tools;
 
 import com.miyabi.companion.Miyabi;
+import com.miyabi.companion.bootstrap.MaidGuis;
 import com.miyabi.companion.bootstrap.MaidProfiles;
 import com.miyabi.companion.bootstrap.MaidTasks;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -11,6 +12,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -46,7 +48,10 @@ public final class MiyabiCommand {
                                 .then(Commands.argument("target", EntityArgument.entity())
                                         .executes(MiyabiCommand::task)
                                         .then(Commands.argument("id", StringArgumentType.greedyString())
-                                                .executes(MiyabiCommand::assignTask)))));
+                                                .executes(MiyabiCommand::assignTask))))
+                        .then(Commands.literal("gui")
+                                .then(Commands.argument("target", EntityArgument.entity())
+                                        .executes(MiyabiCommand::gui))));
     }
 
     private static int profile(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
@@ -98,6 +103,16 @@ public final class MiyabiCommand {
         }
         TaskReport.assigned(taskId.toString())
                 .forEach(line -> context.getSource().sendSuccess(() -> Component.literal(line), false));
+        return 1;
+    }
+
+    private static int gui(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        ServerPlayer player = context.getSource().getPlayerOrException();
+        Entity target = EntityArgument.getEntity(context, "target");
+        if (!MaidGuis.open(player, target)) {
+            context.getSource().sendFailure(Component.literal("Ouverture refusee : maid absente ou trop loin."));
+            return 0;
+        }
         return 1;
     }
 
