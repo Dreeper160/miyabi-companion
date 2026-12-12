@@ -1,6 +1,6 @@
 # Décisions architecturales — Miyabi Companion Next Generation
 
-**Version** : 1.18 — 12 décembre 2026
+**Version** : 1.19 — 12 décembre 2026
 **Cible** : Minecraft 1.20.1, Forge, TLM 1.5.3, Monifactory.
 **Statut global** : toutes les décisions sont **proposées**. Aucune n'est acceptée. Les décisions marquées « bloquante » doivent être tranchées avant la phase indiquée.
 
@@ -1027,6 +1027,32 @@ Les neuf documents Markdown actifs passent de la racine à `docs_ia/`. `ARCHIVE_
 
 **Non vérifié.** Attachement réel sur une maid en jeu, écriture sur disque au moment de la sauvegarde du monde, synchronisation côté client. À faire en tranche 2.3.
 
+### 8.20 Miroir TLM branché — 12 décembre 2026
+
+| Champ | Contenu |
+|---|---|
+| Clé TLM | `TaskDataKey<UUID>` sous `miyabi:profile_id`, codec `UUIDUtil.CODEC` |
+| Enregistrement | `MiyabiExtension.registerTaskData` appelle `MaidProfiles.register` |
+| Déclencheur | `EntityJoinLevelEvent`, monde serveur seulement |
+| Création | `CompanionProfile`, hôte = UUID de la maid, nom tronqué à 32 caractères |
+| Propriétaire | UUID du joueur, ou `Util.NIL_UUID` si la maid est sauvage |
+| Écriture | `setAndSyncData` dans les données TLM, plus `MiyabiProfilesData.store` |
+| Capability | `MaidProfileCapability.remember` remplit le `ProfileHandle` |
+
+**DEC-38 — Création à l'entrée dans le monde.** Le profil est créé à `EntityJoinLevelEvent`, côté serveur. Une maid sauvage reçoit `Util.NIL_UUID` comme propriétaire. Une creation par apprivoisement n'est pas encore outillée : le propriétaire sera corrigé au premier chargement ultérieur, ou plus tard par un événement dédié.
+
+**DEC-39 — Réparation par le même identifiant.** Si le miroir TLM pointe vers un profil absent de `MiyabiProfilesData`, le profil est recréé avec ce même `profileId`. L'identité survit à une perte de la sauvegarde des profils.
+
+**Vérifié sur le serveur E0 [V-X].** Jar copié, serveur démarré, maid invoquée par RCON (`summon touhou_little_maid:maid`). Le journal affiche quatre fois `Miyabi profile <uuid> for maid <uuid> (nouveau)`. `save-all flush` écrit `world/data/miyabi_profiles.dat` (588 octets à la fin). Arrêt propre par RCON, code de sortie 0, `All dimensions are saved`.
+
+**Non vérifié.**
+- Relecture du miroir après redémarrage : les maids invoquées ne réapparaissent pas après un redémarrage sans joueur connecté. Le test n'a donc pas abouti.
+- Remplissage de la capability : pas de commande pour le lire encore (tranche 2.3).
+- Maid sauvage et correction du propriétaire : non testé.
+- Redimensionnement d'une vraie sauvegarde sous charge : non testé.
+
+**Observation.** Une maid invoquée à l'intérieur de blocs disparaît (suffocation probable). Celle invoquée au sol survit pendant toute la session.
+
 ---
 
-**Statut** : 37 décisions, 7 acceptées (DEC-31 à DEC-37), 0 vérifiée en jeu.
+**Statut** : 39 décisions, 9 acceptées (DEC-31 à DEC-39), 2 vérifiées en jeu (DEC-33, DEC-38).

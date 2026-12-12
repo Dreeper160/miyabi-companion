@@ -44,6 +44,15 @@ public final class MaidProfileCapability {
         return maid.getCapability(ProfileCapability.CAPABILITY).resolve();
     }
 
+    /** Remplit la capability avec l'identifiant du profil. */
+    public static void remember(EntityMaid maid, java.util.UUID profileId) {
+        maid.getCapability(ProfileCapability.CAPABILITY).ifPresent(capability -> {
+            if (capability instanceof ProfileHandle handle) {
+                handle.attach(profileId);
+            }
+        });
+    }
+
     /** Fournisseur de capability, sérialisé avec l'entité. */
     public static final class Provider implements ICapabilitySerializable<CompoundTag> {
 

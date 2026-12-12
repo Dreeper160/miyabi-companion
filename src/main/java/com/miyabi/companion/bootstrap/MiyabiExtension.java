@@ -83,6 +83,7 @@ public final class MiyabiExtension implements ILittleMaid {
 
     @Override
     public void registerTaskData(TaskDataRegister register) {
+        MaidProfiles.register(register);
     }
 
     @Override
