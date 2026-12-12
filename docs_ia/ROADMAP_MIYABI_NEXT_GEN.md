@@ -148,7 +148,9 @@ Marqueurs : **[V-C]** vérifié code, **[V-X]** vérifié compilation/exécution
 
 *Tranche 2.2 — 12 décembre 2026 [V-X].* `ProfileCodec` (NBT, lecture sans exception), `MiyabiProfilesData` (`SavedData`, quarantaine des versions futures), capability `MiyabiProfile` avec `ProfileHandle`, attachée aux maids par `bootstrap/MaidProfileCapability`. 25 tests, 0 échec, `checkMiyabiBoundaries : OK`. Attachement en jeu non essayé.
 
-*Miroir TLM — 12 décembre 2026 [V-X].* `MaidProfiles` enregistre la clé `miyabi:profile_id`, crée le profil à `EntityJoinLevelEvent` et le copie dans les données TLM par `setAndSyncData`. Sur E0, quatre maids invoquées ont reçu un profil, `miyabi_profiles.dat` est écrit et le serveur s'arrête proprement. La relecture après redémarrage n'a pas pu être prouvée : les maids invoquées ne restent pas sans joueur connecté. Reste la tranche 2.3 (commande de diagnostic).
+*Miroir TLM — 12 décembre 2026 [V-X].* `MaidProfiles` enregistre la clé `miyabi:profile_id`, crée le profil à `EntityJoinLevelEvent` et le copie dans les données TLM par `setAndSyncData`. Sur E0, quatre maids invoquées ont reçu un profil, `miyabi_profiles.dat` est écrit et le serveur s'arrête proprement. La relecture est maintenant prouvée (tranche 2.3).
+
+*Tranche 2.3 — 12 décembre 2026 [V-X].* Commande `/miyabi profile <cible>`, sortie par `ProfileReport`. La commande a révélé un bug de codec TLM : `TaskDataRegister` exige un `CompoundTag`, pas un texte. Corrigé (DEC-40). Sur E0 : profil, miroir et capability identiques, sauvegarde sans exception, redémarrage avec la même maid et aucune création de profil.
 
 ---
 

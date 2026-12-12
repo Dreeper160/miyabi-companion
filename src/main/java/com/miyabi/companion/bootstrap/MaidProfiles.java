@@ -6,11 +6,15 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.miyabi.companion.Miyabi;
 import com.miyabi.companion.persist.MiyabiProfilesData;
 import com.miyabi.companion.profile.CompanionProfile;
+import com.miyabi.companion.profile.MiyabiProfile;
 import com.miyabi.companion.profile.ProfileSchema;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.Util;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -39,11 +43,20 @@ public final class MaidProfiles {
     private MaidProfiles() {
     }
 
+    /**
+     * Codec de l'identifiant. TLM exige un codec qui produit un {@code CompoundTag}
+     * ({@code TaskDataRegister$1.writeSaveData} caste le résultat). Un codec d'UUID nu
+     * produit un texte et fait échouer la sauvegarde de l'entité.
+     */
+    private static final Codec<UUID> PROFILE_ID_CODEC = RecordCodecBuilder.create(instance ->
+            instance.group(UUIDUtil.CODEC.fieldOf("id").forGetter(uuid -> uuid))
+                    .apply(instance, id -> id));
+
     /** Appelé par {@code MiyabiExtension.registerTaskData}. */
     public static void register(TaskDataRegister register) {
         profileKey = register.register(
                 ResourceLocation.fromNamespaceAndPath(Miyabi.MOD_ID, "profile_id"),
-                UUIDUtil.CODEC);
+                PROFILE_ID_CODEC);
     }
 
     @SubscribeEvent
@@ -94,6 +107,27 @@ public final class MaidProfiles {
         Miyabi.LOGGER.info("Miyabi profile {} for maid {} ({})",
                 profile.profileId(), maid.getUUID(), mirroredId == null ? "nouveau" : "recree");
         return profile;
+    }
+
+    /** Diagnostic d'une entité, si c'est une maid. */
+    public static Optional<MaidProfileView> view(Entity entity) {
+        if (!(entity instanceof EntityMaid maid) || profileKey == null) {
+            return Optional.empty();
+        }
+        if (!(maid.level() instanceof ServerLevel level)) {
+            return Optional.empty();
+        }
+        UUID mirroredId = maid.getData(profileKey);
+        CompanionProfile profile = mirroredId == null
+                ? null
+                : MiyabiProfilesData.get(level.getServer()).byId(mirroredId).orElse(null);
+        Optional<UUID> capabilityId = MaidProfileCapability.profileOf(maid)
+                .flatMap(MiyabiProfile::profileId);
+        return Optional.of(new MaidProfileView(mirroredId, Optional.ofNullable(profile), capabilityId));
+    }
+
+    /** Instantané lu pour le diagnostic. */
+    public record MaidProfileView(UUID mirrorId, Optional<CompanionProfile> profile, Optional<UUID> capabilityId) {
     }
 
     private static UUID ownerOf(EntityMaid maid) {

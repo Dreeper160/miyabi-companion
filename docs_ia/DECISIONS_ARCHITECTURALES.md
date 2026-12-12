@@ -1,6 +1,6 @@
 # Décisions architecturales — Miyabi Companion Next Generation
 
-**Version** : 1.19 — 12 décembre 2026
+**Version** : 1.20 — 12 décembre 2026
 **Cible** : Minecraft 1.20.1, Forge, TLM 1.5.3, Monifactory.
 **Statut global** : toutes les décisions sont **proposées**. Aucune n'est acceptée. Les décisions marquées « bloquante » doivent être tranchées avant la phase indiquée.
 
@@ -1053,6 +1053,27 @@ Les neuf documents Markdown actifs passent de la racine à `docs_ia/`. `ARCHIVE_
 
 **Observation.** Une maid invoquée à l'intérieur de blocs disparaît (suffocation probable). Celle invoquée au sol survit pendant toute la session.
 
+### 8.21 Tranche 2.3 et correction du codec TLM — 12 décembre 2026
+
+| Champ | Contenu |
+|---|---|
+| Commande | `/miyabi profile <cible>`, niveau de permission 2 |
+| Lecture | `MaidProfiles.view` : profil, miroir, capability |
+| Texte | `tools/ProfileReport`, pur, 5 tests |
+| Bug corrigé | codec de `miyabi:profile_id` |
+
+**DEC-40 — Codec TLM en compound.** `TaskDataRegister` caste le résultat du codec en `CompoundTag` (`TaskDataRegister$1.writeSaveData`). `UUIDUtil.CODEC` produit un texte : la sauvegarde de l'entité levait `ClassCastException` et la maid disparaissait au redémarrage. Le codec est maintenant un `RecordCodecBuilder` à un champ, qui produit `{id: "<uuid>"}`.
+
+**Découverte.** Le crash de sauvegarde expliquait la disparition des maids invoquées notée en §8.20. Ce n'était pas un problème de despawn.
+
+**Vérifié sur E0 [V-X].**
+- La commande renvoie `id`, `mirror` et `capability`, tous égaux.
+- `save-all flush` sans exception.
+- Arrêt propre par RCON, code 0.
+- Après redémarrage : la maid revient, aucune création de profil, la commande renvoie le même identifiant. Le miroir et la capability sont donc relus correctement.
+
+**Non vérifié.** Client et synchronisation de la capability côté client, deux maids pour un profil, migration d'un profil quarantainé.
+
 ---
 
-**Statut** : 39 décisions, 9 acceptées (DEC-31 à DEC-39), 2 vérifiées en jeu (DEC-33, DEC-38).
+**Statut** : 40 décisions, 10 acceptées (DEC-31 à DEC-40), 3 vérifiées en jeu (DEC-33, DEC-38, DEC-40).
