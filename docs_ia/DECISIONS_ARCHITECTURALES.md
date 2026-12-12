@@ -1,6 +1,6 @@
 # Décisions architecturales — Miyabi Companion Next Generation
 
-**Version** : 1.22 — 12 décembre 2026
+**Version** : 1.23 — 12 décembre 2026
 **Cible** : Minecraft 1.20.1, Forge, TLM 1.5.3, Monifactory.
 **Statut global** : toutes les décisions sont **proposées**. Aucune n'est acceptée. Les décisions marquées « bloquante » doivent être tranchées avant la phase indiquée.
 
@@ -1107,6 +1107,32 @@ Les neuf documents Markdown actifs passent de la racine à `docs_ia/`. `ARCHIVE_
 
 **Vérifié sur E0 [V-X].** Maid `e3bebd20` (profil `b531c286`) tuée, puis `save-all flush` immédiat, puis redémarrage. Au chargement : **aucune** ligne de profil, pas de reprise par la maid morte. Restauration ensuite : une maid invoquée avec le miroir `b531c286` reprend le profil, hôte `327b336e`, même identifiant. Arrêt propre, code 0. Seule exception du journal : Patchouli absent (connue).
 
+### 8.24 R3 — tâche `miyabi:companion` visible — 12 décembre 2026
+
+| Champ | Contenu |
+|---|---|
+| Tâche | `MiyabiTask`, `miyabi:companion`, icône livre écrit, son ambiant vide |
+| Cerveau | un comportement de présence, priorité 10 |
+| Commande | `/miyabi task <cible> [<id>]`, `/miyabi tasks` |
+| Texte | `tools/TaskReport`, pur, 4 tests |
+| Bug corrigé | liste de cerveau immuable (DEC-43) |
+
+**DEC-43 — Liste de cerveau modifiable.** `IMaidTask.createBrainTasks` doit rendre une liste **modifiable**. TLM y ajoute ses propres comportements de travail (`MaidBrain.registerWorkGoals`, ligne 135). Une liste `List.of` fait échouer `setTask` sur `UnsupportedOperationException`, après que le champ de tâche a déjà changé. `MiyabiTask` rend donc une `ArrayList`.
+
+**Présence.** Le comportement démarre et rend la main dans le même tick. Il ne déplace rien, ne cible rien, et ne démarre que si la tâche active de la maid est `miyabi:companion`. Aucun comportement Miyabi ne tourne sur une autre tâche. **[D]** — vérifié dans le code, pas tracé à l'exécution.
+
+**Vérifié sur E0 [V-X].**
+- `/miyabi tasks` liste 22 tâches, dont `miyabi:companion`, trié.
+- Maid `8c2fbce4`, tâche globale `touhou_little_maid:idle`. Affectation `miyabi:companion` : `Affectation refusee` avant le correctif, puis `active : oui` sans erreur.
+- Retour à `touhou_little_maid:idle`, puis de nouveau `miyabi:companion` : succès, aucune exception.
+- 20 s d'attente avec la tâche active : aucune erreur de tick.
+- Deux redémarrages : la tâche revient `miyabi:companion`, le profil `ed5f28a3` reste identique, aucune création de profil. Arrêt propre, code 0.
+
+**Non vérifié.**
+- Bouton et écran Miyabi : tranche 3.2, aucun essai client.
+- Nom, icône et position dans l'interface TLM : non regardés.
+- Session d'une heure : pas faite. Le critère « les comportements ne cassent pas TLM » reste partiel.
+
 ---
 
-**Statut** : 42 décisions, 12 acceptées (DEC-31 à DEC-42), 5 vérifiées en jeu (DEC-33, DEC-38, DEC-40, DEC-41, DEC-42).
+**Statut** : 43 décisions, 12 acceptées (DEC-31 à DEC-42), 6 vérifiées en jeu (DEC-33, DEC-38, DEC-40, DEC-41, DEC-42, DEC-43).

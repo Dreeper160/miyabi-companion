@@ -2,12 +2,15 @@ package com.miyabi.companion.tools;
 
 import com.miyabi.companion.Miyabi;
 import com.miyabi.companion.bootstrap.MaidProfiles;
+import com.miyabi.companion.bootstrap.MaidTasks;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -17,10 +20,11 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * M-15 — Commande de diagnostic.
+ * M-15 — Commandes de diagnostic.
  *
  * <p>{@code /miyabi profile <cible>} affiche le profil, le miroir TLM et la capability.
- * Réservée au niveau de permission 2.
+ * {@code /miyabi task <cible> [<id>]} lit ou affecte la tâche. {@code /miyabi tasks} liste
+ * les tâches enregistrées. Réservées au niveau de permission 2.
  */
 @Mod.EventBusSubscriber(modid = Miyabi.MOD_ID)
 public final class MiyabiCommand {
@@ -35,7 +39,14 @@ public final class MiyabiCommand {
                         .requires(source -> source.hasPermission(2))
                         .then(Commands.literal("profile")
                                 .then(Commands.argument("target", EntityArgument.entity())
-                                        .executes(MiyabiCommand::profile))));
+                                        .executes(MiyabiCommand::profile)))
+                        .then(Commands.literal("tasks")
+                                .executes(MiyabiCommand::tasks))
+                        .then(Commands.literal("task")
+                                .then(Commands.argument("target", EntityArgument.entity())
+                                        .executes(MiyabiCommand::task)
+                                        .then(Commands.argument("id", StringArgumentType.greedyString())
+                                                .executes(MiyabiCommand::assignTask)))));
     }
 
     private static int profile(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
@@ -49,6 +60,50 @@ public final class MiyabiCommand {
                 .map(profile -> ProfileReport.lines(profile, view.get().mirrorId(), view.get().capabilityId()))
                 .orElseGet(() -> ProfileReport.missing(view.get().mirrorId()));
         lines.forEach(line -> context.getSource().sendSuccess(() -> Component.literal(line), false));
+        return 1;
+    }
+
+    private static int task(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        Entity target = EntityArgument.getEntity(context, "target");
+        Optional<String> current = MaidTasks.current(target);
+        if (current.isEmpty()) {
+            context.getSource().sendFailure(Component.literal("Cible : une maid Tohou Little Maid attendue."));
+            return 0;
+        }
+        TaskReport.current(current.get())
+                .forEach(line -> context.getSource().sendSuccess(() -> Component.literal(line), false));
+        return 1;
+    }
+
+    private static int assignTask(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        Entity target = EntityArgument.getEntity(context, "target");
+        String raw = StringArgumentType.getString(context, "id");
+        ResourceLocation taskId = ResourceLocation.tryParse(raw);
+        if (taskId == null) {
+            context.getSource().sendFailure(Component.literal("Identifiant de tache invalide : " + raw));
+            return 0;
+        }
+        MaidTasks.AssignResult result = MaidTasks.assign(target, taskId);
+        if (result == MaidTasks.AssignResult.NOT_A_MAID) {
+            context.getSource().sendFailure(Component.literal("Cible : une maid Tohou Little Maid attendue."));
+            return 0;
+        }
+        if (result == MaidTasks.AssignResult.UNKNOWN_TASK) {
+            context.getSource().sendFailure(Component.literal("Tache inconnue : " + taskId));
+            return 0;
+        }
+        if (result == MaidTasks.AssignResult.FAILED) {
+            context.getSource().sendFailure(Component.literal("Affectation refusee : " + taskId));
+            return 0;
+        }
+        TaskReport.assigned(taskId.toString())
+                .forEach(line -> context.getSource().sendSuccess(() -> Component.literal(line), false));
+        return 1;
+    }
+
+    private static int tasks(CommandContext<CommandSourceStack> context) {
+        TaskReport.known(MaidTasks.known())
+                .forEach(line -> context.getSource().sendSuccess(() -> Component.literal(line), false));
         return 1;
     }
 }

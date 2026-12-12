@@ -182,6 +182,8 @@ Marqueurs : **[V-C]** vérifié code, **[V-X]** vérifié compilation/exécution
 | Le bouton ouvre l'écran Miyabi | capture |
 | Aucun comportement hors activité | trace |
 
+*Tranche 3.1 — 12 décembre 2026 [V-X].* Tâche `miyabi:companion` enregistrée par `addMaidTask`, icône livre écrit, son ambiant vide. `createBrainTasks` rend un comportement de présence, priorité 10, qui démarre et rend la main dans le même tick, et seulement pour cette tâche. `/miyabi task <cible> [<id>]` lit ou affecte la tâche ; `/miyabi tasks` liste les tâches. Sur E0 : `miyabi:companion` présent dans les 22 tâches, affectation et retour à `touhou_little_maid:idle` sans erreur, tâche conservée après deux redémarrages, profil `ed5f28a3` inchangé. `List.of` était immuable alors que TLM ajoute ses comportements à la liste : `setTask` levait `UnsupportedOperationException` (DEC-43). Restent le bouton d'interface, l'écran Miyabi et le test d'une heure.
+
 ---
 
 ### R4 — Scheduler et budget

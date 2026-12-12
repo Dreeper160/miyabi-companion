@@ -63,6 +63,7 @@ public final class MiyabiExtension implements ILittleMaid {
 
     @Override
     public void addMaidTask(TaskManager manager) {
+        manager.add(MiyabiTask.INSTANCE);
     }
 
     @Override
