@@ -1,6 +1,6 @@
 # Décisions architecturales — Miyabi Companion Next Generation
 
-**Version** : 1.20 — 12 décembre 2026
+**Version** : 1.22 — 12 décembre 2026
 **Cible** : Minecraft 1.20.1, Forge, TLM 1.5.3, Monifactory.
 **Statut global** : toutes les décisions sont **proposées**. Aucune n'est acceptée. Les décisions marquées « bloquante » doivent être tranchées avant la phase indiquée.
 
@@ -1097,6 +1097,16 @@ Les neuf documents Markdown actifs passent de la racine à `docs_ia/`. `ARCHIVE_
 - Restauration par l'autel ou la chapelle TLM : le film n'est pas tombé sur E0 (maid sans propriétaire connecté), donc le chemin n'a pas été exercé. Le miroir, lui, conserve l'identifiant (test ci-dessus).
 - Client et synchronisation de la capability.
 
+### 8.23 Course au chargement corrigée — 12 décembre 2026
+
+**DEC-42 — Une maid mourante ne décide pas.** Une maid dont les points de vie sont à zéro, ou qui est marquée pour suppression, ne reçoit pas de profil et ne compte pas comme porteuse vivante. Elle ne peut donc plus reprendre un profil au chargement et le retirer à sa porteuse.
+
+**Cause.** Une maid tuée puis sauvegardée dans le même tick reste dans le fichier du monde. Au chargement suivant, elle existe un instant avec zéro point de vie. L'ancienne règle la voyait vivante et lui faisait reprendre le profil.
+
+**Correctif.** `MaidProfiles.isLive` exige `isAlive()`, `!isRemoved()` et `!isDeadOrDying()`. Il filtre les deux côtés : la maid qui entre (`ensure`) et l'ancienne porteuse (`claim`).
+
+**Vérifié sur E0 [V-X].** Maid `e3bebd20` (profil `b531c286`) tuée, puis `save-all flush` immédiat, puis redémarrage. Au chargement : **aucune** ligne de profil, pas de reprise par la maid morte. Restauration ensuite : une maid invoquée avec le miroir `b531c286` reprend le profil, hôte `327b336e`, même identifiant. Arrêt propre, code 0. Seule exception du journal : Patchouli absent (connue).
+
 ---
 
-**Statut** : 41 décisions, 11 acceptées (DEC-31 à DEC-41), 4 vérifiées en jeu (DEC-33, DEC-38, DEC-40, DEC-41).
+**Statut** : 42 décisions, 12 acceptées (DEC-31 à DEC-42), 5 vérifiées en jeu (DEC-33, DEC-38, DEC-40, DEC-41, DEC-42).

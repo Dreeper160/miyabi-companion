@@ -154,6 +154,8 @@ Marqueurs : **[V-C]** vérifié code, **[V-X]** vérifié compilation/exécution
 
 *Tranche 2.4, mort et conflit — 12 décembre 2026 [V-X].* Règle DEC-41. Un profil survit à la mort de sa maid. Une maid qui porte le miroir d'un profil dont l'hôte est mort le reprend. Une maid qui porte le miroir d'un profil tenu par une maid vivante reçoit un profil neuf, et un avertissement est écrit. Testé sur E0 : profil repris après `/kill` et après `/damage`, conflit journalisé, redémarrage avec deux profils distincts. Restent la restauration par le film et l'autel TLM, et la mesure des 50 profils.
 
+*Course au chargement — 12 décembre 2026 [V-X].* Une maid tuée puis sauvegardée dans le même tick revenait un instant et reprenait le profil. `MaidProfiles.isLive` ignore maintenant les maids mortes ou retirées (DEC-42). Reproduit sur E0 : mort, sauvegarde immédiate, redémarrage, aucune reprise par la maid morte ; la restauration normale marche encore.
+
 **État de G2 au 12 décembre 2026.** Prouvés : création à la première rencontre, profil stable sur plusieurs redémarrages, survie à la mort et reprise, conflit de deux hôtes journalisé, quarantaine testée unitairement. Restent : la restauration par le film TLM, la mesure `50 profils < 2 % du monde`, et la synchronisation côté client.
 
 ---

@@ -76,7 +76,7 @@ public final class MaidProfiles {
      * profil absent de la sauvegarde, le profil est recréé avec le même identifiant (DEC-39).
      */
     static Optional<CompanionProfile> ensure(ServerLevel level, EntityMaid maid) {
-        if (profileKey == null) {
+        if (profileKey == null || !isLive(maid)) {
             return Optional.empty();
         }
         MiyabiProfilesData data = MiyabiProfilesData.get(level.getServer());
@@ -98,12 +98,12 @@ public final class MaidProfiles {
      *
      * <p>Si l'ancienne porteuse vit encore, il s'agit d'une copie : la nouvelle maid reçoit un
      * profil neuf, l'ancienne garde le sien (DEC-41). Sinon, la maid reprend le profil
-     * (mort puis restauration).
+     * (mort puis restauration). Une porteuse morte ou en instance de suppression ne compte pas.
      */
     private static CompanionProfile claim(MiyabiProfilesData data, ServerLevel level,
                                           EntityMaid maid, CompanionProfile profile) {
         Entity previous = profile.hostId() == null ? null : level.getEntity(profile.hostId());
-        if (previous instanceof EntityMaid holder && holder.isAlive()) {
+        if (previous instanceof EntityMaid holder && isLive(holder)) {
             CompanionProfile replacement = create(data, maid, null);
             Miyabi.LOGGER.warn("Miyabi profile {} still held by maid {}; new profile {} for maid {}",
                     profile.profileId(), holder.getUUID(), replacement.profileId(), maid.getUUID());
@@ -114,6 +114,11 @@ public final class MaidProfiles {
         maid.setAndSyncData(profileKey, takenOver.profileId());
         Miyabi.LOGGER.info("Miyabi profile {} taken over by maid {}", takenOver.profileId(), maid.getUUID());
         return takenOver;
+    }
+
+    /** Une maid mourante ou retirée ne participe pas à la décision d'hôte. */
+    private static boolean isLive(EntityMaid maid) {
+        return maid.isAlive() && !maid.isRemoved() && !maid.isDeadOrDying();
     }
 
     private static CompanionProfile create(MiyabiProfilesData data, EntityMaid maid, UUID mirroredId) {
