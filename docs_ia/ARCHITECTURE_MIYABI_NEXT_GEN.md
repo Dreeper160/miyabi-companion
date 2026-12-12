@@ -596,6 +596,7 @@ Preuves : `CommonRegistry.java:38-68`, `AnnotatedInstanceUtil.java:21-40`. **[V-
 
 ```
 miyabi/
+├─ docs_ia/                       # documents actifs
 ├─ build.gradle
 ├─ settings.gradle
 ├─ gradle.properties

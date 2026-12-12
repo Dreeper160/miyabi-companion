@@ -1,6 +1,6 @@
 # Décisions architecturales — Miyabi Companion Next Generation
 
-**Version** : 1.16 — 12 décembre 2026
+**Version** : 1.17 — 12 décembre 2026
 **Cible** : Minecraft 1.20.1, Forge, TLM 1.5.3, Monifactory.
 **Statut global** : toutes les décisions sont **proposées**. Aucune n'est acceptée. Les décisions marquées « bloquante » doivent être tranchées avant la phase indiquée.
 
@@ -952,6 +952,57 @@ Trois sessions client, lues dans les journaux.
 
 **Non vérifié.** La CI ne lance pas le jeu. Elle ne prouve que la compilation, les tests et le garde-fou.
 
+### 8.17 R2 — modèle du profil et capability d'attachement — 12 décembre 2026
+
+**Portée.** R2 donne une identité durable aux maids. Le profil vit indépendamment de l'entité. La capability relie une maid TLM à son profil.
+
+#### Modèle v1
+
+| Champ | Type | Règle |
+|---|---|---|
+| `profileId` | UUID | stable, créé une fois, jamais réutilisé |
+| `schemaVersion` | `int` | `1` pour cette version |
+| `ownerId` | UUID | joueur propriétaire, obligatoire |
+| `hostId` | UUID ou nul | maid actuelle, nul si aucune |
+| `name` | chaîne | 1 à 32 caractères |
+
+Champs prévus, hors de la tranche 2.1 : traits, préférences, besoins, compétences, relations, mémoire, projets, permissions, flags.
+
+**Immuabilité.** `CompanionProfile` est un `record`. Une modification produit une copie (`withHost`). Une écriture concurrente ne peut donc pas laisser un profil à moitié changé.
+
+**Ce qui est stocké, ce qui est calculé.**
+
+| Donnée | Où | Raison |
+|---|---|---|
+| Identité, traits, préférences, compétences | profil | durable, lent |
+| Besoins | profil, décroissance | doit survivre au redémarrage |
+| Humeur, intention courante | calculées | dérivées |
+| Position, santé, inventaire | entité TLM | TLM fait autorité |
+
+#### Décisions
+
+**DEC-34 — Identité.** `profileId` est un UUID indépendant de l'entité. `hostId` peut être nul. `ownerId` est obligatoire. Une maid détruite ne détruit pas le profil.
+
+**DEC-35 — Version de schéma.** `schemaVersion` est un entier dans le profil, version 1. Un profil d'une version inconnue part en quarantaine et n'est pas supprimé. Aucune migration silencieuse.
+
+**DEC-36 — Capability.** La capability `MiyabiProfile` expose un `profileId`. Elle est déclarée dans `profile` (M-02), sans type TLM. Elle est attachée à `EntityMaid` dans `bootstrap` (M-00), seul paquet qui connaît TLM. La capability ne remplace pas les données TLM.
+
+**DEC-37 — Tranches.**
+
+| Tranche | Contenu | Test |
+|---|---|---|
+| 2.1 | `CompanionProfile`, `ProfileSchema`, tests JUnit | sans Forge ni TLM |
+| 2.2 | `MiyabiProfilesData`, attachement dans `bootstrap`, miroir `TaskDataKey` | en jeu |
+| 2.3 | commande de diagnostic | en jeu |
+
+**Pourquoi commencer sans Forge.** Le modèle doit rester testable en moins de 30 s, sans charger Minecraft. La persistance et la capability arrivent quand le modèle est fixe.
+
+**Non vérifié.** Aucun essai en jeu à cette étape.
+
+### 8.18 Documents déplacés — 12 décembre 2026
+
+Les neuf documents Markdown actifs passent de la racine à `docs_ia/`. `ARCHIVE_26.1.2/` garde ses propres fichiers. Les liens relatifs entre documents restent valides, puisqu'ils sont dans le même dossier.
+
 ---
 
-**Statut** : 33 décisions, 3 acceptées (DEC-31, DEC-32, DEC-33), 0 vérifiée en jeu.
+**Statut** : 37 décisions, 7 acceptées (DEC-31 à DEC-37), 0 vérifiée en jeu.
