@@ -100,7 +100,7 @@ Marqueurs : **[V-C]** vérifié code, **[V-X]** vérifié compilation/exécution
 | Critère | Preuve |
 |---|---|
 | Build depuis un clone propre | CI verte |
-| Compilation contre TLM 1.5.3 | `BUILD SUCCESSFUL` |
+| Compilation contre TLM 1.5.3 | `BUILD SUCCESSFUL`, CI verte |
 | Aucune trace de `example` | recherche automatique |
 | TLM déclaré et chargé avant Miyabi | `mods.toml` + log |
 | Le jeu refuse l'addon sans TLM | message clair, arrêt net (DEC-33) |
@@ -114,7 +114,7 @@ Marqueurs : **[V-C]** vérifié code, **[V-X]** vérifié compilation/exécution
 
 *Preuves [V-X].* `BUILD SUCCESSFUL in 1m 11s`, Gradle 8.8, ForgeGradle 6.0.54, JDK 17.0.21.1. Le jar `build/libs/miyabi-1.20.1-forge-0.1.0-alpha.jar` contient un `mods.toml` avec la dépendance TLM. Le cache Gradle contient `curse.maven/touhou-little-maid-355044/8061847`, SHA-1 `9097a2a5…`, identique au jar vérifié. Une violation provoquée (import TLM dans `core`) fait échouer la tâche avec le code 1 et un message nominatif.
 
-*Arborescence, tests et CI — 12 décembre 2026 [V-X].* 19 paquets de module, chacun avec un `package-info.java`. JUnit 5.10.2 : `PackageLayoutTest`, 2 tests, 0,099 s, 0 échec. `BUILD SUCCESSFUL in 1m 27s`. La CI (`.github/workflows/build.yml`) est écrite mais n'a pas tourné : le dossier n'est pas un dépôt git.
+*Arborescence, tests et CI — 12 décembre 2026 [V-X].* 19 paquets de module, chacun avec un `package-info.java`. JUnit 5.10.2 : `PackageLayoutTest`, 2 tests, 0,099 s, 0 échec. `BUILD SUCCESSFUL in 1m 27s`. Parchment est figé sur `1.2.0`. La CI tourne sur GitHub : dépôt `Dreeper160/miyabi-companion`, run 49027849859, succès en 2 minutes.
 
 *P-00, chargement — 12 décembre 2026 [V-X].* Le serveur E0 démarre avec TLM 1.5.3 et le jar Miyabi : `Miyabi Companion 0.1.0-alpha starting`, `Miyabi extension loaded`, `Done (64.068s)`. Le client, lancé par Prism dans la même instance, affiche les deux mêmes lignes. Le monde `New World` est créé, joué deux fois et sauvegardé proprement (`All dimensions are saved`). Sans TLM, Forge refuse le démarrage avec un message explicite. C'est le critère adopté par DEC-33 : message clair, arrêt net. Multijoueur : client Prism connecté au serveur E0 à 22:00:23, déconnecté à 22:00:57, reconnecté à 22:01:07. La reconnexion marche. Le serveur s'arrête proprement par RCON (`All dimensions are saved`).
 

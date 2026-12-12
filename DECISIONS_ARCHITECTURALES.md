@@ -1,6 +1,6 @@
 # Décisions architecturales — Miyabi Companion Next Generation
 
-**Version** : 1.15 — 12 décembre 2026
+**Version** : 1.16 — 12 décembre 2026
 **Cible** : Minecraft 1.20.1, Forge, TLM 1.5.3, Monifactory.
 **Statut global** : toutes les décisions sont **proposées**. Aucune n'est acceptée. Les décisions marquées « bloquante » doivent être tranchées avant la phase indiquée.
 
@@ -806,7 +806,7 @@ Ce journal remplace `RAPPORT.md` pour la nouvelle étude. L'ancien journal 26.1.
 
 **Point nouveau — frontière client.** `bootstrap` importe `net.minecraft.client` pour les signatures client de `ILittleMaid`. La règle du garde-fou autorise ce paquet en plus de `client`. À revoir si TLM sépare un jour l'interface client.
 
-**Risque de reproductibilité.** Le plugin Parchment résout `1.2.0.7-dev-SNAPSHOT` ; aucune version stable n'est visible dans le cache. La version dynamique reste, faute de mieux. ForgeGradle est fixé à 6.0.54.
+**Risque de reproductibilité — levé le 12 décembre 2026.** Le plugin Parchment était en `1.+` et résolvait `1.2.0.7-dev-SNAPSHOT`. Il est maintenant figé sur la version stable `1.2.0` (§8.16). ForgeGradle est fixé à 6.0.54.
 
 **Points non vérifiés.** Aucun lancement client ou serveur, aucun test JUnit, aucune CI, aucune arborescence M-00 à M-15, aucun comportement sans TLM.
 
@@ -932,7 +932,25 @@ Trois sessions client, lues dans les journaux.
 
 **Tests.** Ils vérifient la présence des 19 paquets et la bonne déclaration de chacun. Aucun chargement de Minecraft : 0,099 s pour deux tests.
 
-**Limite.** La CI n'a pas encore tourné. Le dossier n'est pas un dépôt git et n'a pas de dépôt distant. Le fichier de workflow est prêt.
+**Limite à cette date.** La CI n'a pas encore tourné. Le dossier n'est pas un dépôt git. Voir §8.16.
+
+### 8.16 Parchment figé, dépôt GitHub, CI verte — 12 décembre 2026
+
+| Champ | Contenu |
+|---|---|
+| Parchment | `1.2.0`, version stable (`<release>1.2.0</release>` dans `maven.parchmentmc.org`) |
+| Dépôt | `https://github.com/Dreeper160/miyabi-companion`, branche `main`, public |
+| Commit | `4089d56`, 52 fichiers |
+| CI | run 49027849859, `success`, étape de build 113 s, fin à 21:23:59 |
+| Rebuild local | `BUILD SUCCESSFUL in 36s` avec `1.2.0` |
+
+**Pourquoi un nouveau dépôt.** `Dreeper160/MOD-MIYABI` contient l'ancienne génération, poussée le 10 décembre. L'écraser aurait perdu cette archive. `miyabi-companion` repart d'un premier commit propre.
+
+**Pourquoi `1.2.0`.** La métadonnée du dépôt donne `<release>1.2.0</release>` et `<latest>1.2.0.7-dev-SNAPSHOT</latest>`. `1.+` prenait le SNAPSHOT, qui peut changer sans prévenir. `1.2.0` ne bouge pas.
+
+**Vérifié [V-X].** Build local avec `1.2.0` : 36 s, 2 tests sur 2, `checkMiyabiBoundaries : OK`. CI GitHub : succès, étape de build de 113 s, aucune erreur. Le fichier `.gitattributes` force les fins de ligne LF, pour que la CI Linux voie les mêmes fichiers que Windows.
+
+**Non vérifié.** La CI ne lance pas le jeu. Elle ne prouve que la compilation, les tests et le garde-fou.
 
 ---
 

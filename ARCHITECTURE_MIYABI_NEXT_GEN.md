@@ -758,7 +758,7 @@ Quatre règles suffisent : TLM hors `bootstrap`, GTCEu hors `tech.gt`, AE2 hors 
 | `checkMiyabiBoundaries` | actif | 4 règles, 2 fichiers, 0 violation ; échec provoqué code 1 **[V-X]** |
 | Arborescence M-00 à M-15 | créée | 19 paquets, un `package-info.java` par paquet **[V-X]** |
 | JUnit 5 | en place | `PackageLayoutTest`, 2 tests, 0,099 s, 0 échec **[V-X]** |
-| CI | écrite, non exécutée | `.github/workflows/build.yml`, aucun dépôt git **[P]** |
+| CI | verte | `.github/workflows/build.yml`, run 49027849859 en 2 min, dépôt `Dreeper160/miyabi-companion` **[V-X]** |
 | Chargement en jeu | testé | serveur E0 et client Prism : `Miyabi extension loaded`, reconnexion OK **[V-X]** |
 
 **Précision sur `ILittleMaid`.** Les 22 méthodes de l'interface ont un corps par défaut. Une extension peut n'en surcharger aucune. Miyabi les surcharge toutes pour rendre la surface visible.
