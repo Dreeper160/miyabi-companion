@@ -144,7 +144,9 @@ Marqueurs : **[V-C]** vérifié code, **[V-X]** vérifié compilation/exécution
 | Deux hôtes pour un profil traités | journal |
 | 50 profils < 2 % du monde | mesure |
 
-*Tranche 2.1 — 12 décembre 2026 [V-X].* `CompanionProfile` est un `record` immuable : `profileId`, `schemaVersion`, `ownerId`, `hostId` (nul possible), `name` de 1 à 32 caractères. `ProfileSchema` porte la version 1 (DEC-35). Le modèle et les décisions sont décrits dans `docs_ia/DECISIONS_ARCHITECTURALES.md` §8.17. `BUILD SUCCESSFUL in 59s`, 10 tests, 0 échec. Restent la tranche 2.2 (persistance et capability) et la 2.3 (commande).
+*Tranche 2.1 — 12 décembre 2026 [V-X].* `CompanionProfile` est un `record` immuable : `profileId`, `schemaVersion`, `ownerId`, `hostId` (nul possible), `name` de 1 à 32 caractères. `ProfileSchema` porte la version 1 (DEC-35). Le modèle et les décisions sont décrits dans `docs_ia/DECISIONS_ARCHITECTURALES.md` §8.17. `BUILD SUCCESSFUL in 59s`, 10 tests, 0 échec.
+
+*Tranche 2.2 — 12 décembre 2026 [V-X].* `ProfileCodec` (NBT, lecture sans exception), `MiyabiProfilesData` (`SavedData`, quarantaine des versions futures), capability `MiyabiProfile` avec `ProfileHandle`, attachée aux maids par `bootstrap/MaidProfileCapability`. 25 tests, 0 échec, `checkMiyabiBoundaries : OK`. Attachement en jeu non essayé. Restent le miroir TLM et la tranche 2.3.
 
 ---
 

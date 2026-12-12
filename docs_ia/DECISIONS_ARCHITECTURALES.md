@@ -1,6 +1,6 @@
 # Décisions architecturales — Miyabi Companion Next Generation
 
-**Version** : 1.17 — 12 décembre 2026
+**Version** : 1.18 — 12 décembre 2026
 **Cible** : Minecraft 1.20.1, Forge, TLM 1.5.3, Monifactory.
 **Statut global** : toutes les décisions sont **proposées**. Aucune n'est acceptée. Les décisions marquées « bloquante » doivent être tranchées avant la phase indiquée.
 
@@ -1002,6 +1002,30 @@ Champs prévus, hors de la tranche 2.1 : traits, préférences, besoins, compét
 ### 8.18 Documents déplacés — 12 décembre 2026
 
 Les neuf documents Markdown actifs passent de la racine à `docs_ia/`. `ARCHIVE_26.1.2/` garde ses propres fichiers. Les liens relatifs entre documents restent valides, puisqu'ils sont dans le même dossier.
+
+### 8.19 Tranche 2.2 — sauvegarde et capability — 12 décembre 2026
+
+| Champ | Contenu |
+|---|---|
+| Codec | `persist/ProfileCodec` : NBT, lecture en `Optional`, jamais d'exception |
+| Sauvegarde | `persist/MiyabiProfilesData` : `SavedData` de l'overworld, fichier `miyabi_profiles` |
+| Capability | `profile/MiyabiProfile` (`@AutoRegisterCapability`), jeton `ProfileCapability` |
+| Porteur | `profile/ProfileHandle`, `volatile`, `attach` et `detach` |
+| Attachement | `bootstrap/MaidProfileCapability`, `AttachCapabilitiesEvent<Entity>` sur `EntityMaid` |
+| Preuve | `BUILD SUCCESSFUL in 59s`, 21 tests, 0 échec, `checkMiyabiBoundaries : OK` |
+
+**Décisions de mise en œuvre.**
+- Le codec ne jette pas : un champ manquant, une version inconnue ou un nom invalide donnent un `Optional` vide. L'appelant met en quarantaine.
+- La quarantaine garde le tag NBT brut d'une version future, sous la clé `quarantine`. Elle ne migre rien (DEC-35).
+- Une entrée corrompue sans identifiant est écartée sans erreur. Elle n'est pas quarantainée, faute de clé stable.
+- La capability est sérialisée avec l'entité par son `Provider`. Le `profileId` reste une copie : la source de vérité est `MiyabiProfilesData`.
+- `CapabilityManager.get(new CapabilityToken<>() {})` : API Forge 47. `Capability.create` n'existe pas dans cette version.
+
+**Écart assumé.** Les tests de `persist` chargent `CompoundTag` et `SavedData` du classpath Minecraft. Aucune initialisation de jeu n'est faite, et la suite reste sous la seconde. Le critère « tests du domaine sans Minecraft » vaut pour le modèle, pas pour le codec NBT.
+
+**Vérifié [V-X].** Aller-retour NBT avec et sans hôte, refus d'une version future, refus d'un nom vide, quarantaine conservée après un nouvel enregistrement, remplacement et suppression.
+
+**Non vérifié.** Attachement réel sur une maid en jeu, écriture sur disque au moment de la sauvegarde du monde, synchronisation côté client. À faire en tranche 2.3.
 
 ---
 
