@@ -1160,6 +1160,26 @@ Les neuf documents Markdown actifs passent de la racine à `docs_ia/`. `ARCHIVE_
 
 **Non vérifié.** Refus au-delà de 8 blocs, connexion d'un client sans Miyabi, session d'une heure.
 
+### 8.26 R3 — cerveau inerte et jeton, conception — 13 décembre 2026
+
+| Champ | Contenu |
+|---|---|
+| Cerveau | `MaidBrain`, `IExtraMaidBrain` : core, work, idle |
+| Comportement | `Presence`, priorité 50, démarre et rend la main dans le même tick |
+| Condition | tâche active `miyabi:companion` seulement |
+| Objet | `miyabi:companion_token`, clic droit sur une entité |
+| Effet | message `OpenProfile` (S2C), puis fiche Miyabi |
+
+**DEC-48 — Trois points d'insertion, aucun choix.** `IExtraMaidBrain` ajoute le même comportement `Presence` aux activités `CORE`, `WORK` et `IDLE`. Il ne déplace rien, ne cible rien et n'écrit aucune mémoire. Un comportement qui reste démarré bloque les priorités suivantes : `Presence` rend donc la main dans le même tick. Il ne démarre que si la tâche active est `miyabi:companion`.
+
+**DEC-49 — Jeton Miyabi.** Un objet `miyabi:companion_token` intercepte le clic droit sur une entité avant l'interface TLM. Le serveur vérifie la portée (8 blocs), puis envoie `OpenProfile`. Le client ouvre `ProfileScreen` et demande la fiche. Aucun onglet créatif pour l'instant : l'objet s'obtient par `/give`. Le modèle et la texture sont originaux (DEC-27).
+
+**Hors portée.** Décisions, mémoire, cibles, déplacement, consommation de l'objet.
+
+**Vérifié [V-X].** `BUILD SUCCESSFUL in 2m 7s`, 37 tests, 0 échec, `checkMiyabiBoundaries : OK`.
+
+**À vérifier en jeu.** Les trois comportements n'empêchent pas TLM de travailler. Le jeton s'obtient par `/give <joueur> miyabi:companion_token`, ouvre la fiche et ne laisse pas passer le clic vers TLM.
+
 ---
 
-**Statut** : 47 décisions, 12 acceptées (DEC-31 à DEC-42), 6 vérifiées en jeu (DEC-33, DEC-38, DEC-40, DEC-41, DEC-42, DEC-43).
+**Statut** : 49 décisions, 12 acceptées (DEC-31 à DEC-42), 6 vérifiées en jeu (DEC-33, DEC-38, DEC-40, DEC-41, DEC-42, DEC-43).

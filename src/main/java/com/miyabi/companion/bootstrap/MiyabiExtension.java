@@ -89,6 +89,7 @@ public final class MiyabiExtension implements ILittleMaid {
 
     @Override
     public void addExtraMaidBrain(ExtraMaidBrainManager manager) {
+        manager.addExtraMaidBrain(new MaidBrain());
     }
 
     @Override

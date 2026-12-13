@@ -1,8 +1,11 @@
 package com.miyabi.companion;
 
+import com.miyabi.companion.content.MiyabiItems;
 import com.miyabi.companion.net.MiyabiNetwork;
 import com.mojang.logging.LogUtils;
+import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import org.slf4j.Logger;
 
 /**
@@ -18,6 +21,8 @@ public final class Miyabi {
 
     public Miyabi() {
         LOGGER.info("Miyabi Companion {} starting", version());
+        IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
+        MiyabiItems.register(modBus);
         MiyabiNetwork.register();
     }
 

@@ -5,17 +5,14 @@ import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.miyabi.companion.Miyabi;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.world.entity.ai.behavior.Behavior;
 import net.minecraft.world.entity.ai.behavior.BehaviorControl;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 /**
  * M-00 — Tâche {@code miyabi:companion} (DEC-03).
@@ -58,36 +55,7 @@ public final class MiyabiTask implements IMaidTask {
     @Override
     public List<Pair<Integer, BehaviorControl<? super EntityMaid>>> createBrainTasks(EntityMaid maid) {
         List<Pair<Integer, BehaviorControl<? super EntityMaid>>> tasks = new ArrayList<>();
-        tasks.add(Pair.of(PRESENT_PRIORITY, new PresentBehavior()));
+        tasks.add(Pair.of(PRESENT_PRIORITY, new MaidBrain.Presence()));
         return tasks;
-    }
-
-    /**
-     * Présence Miyabi. Le comportement démarre puis rend la main dans le même tick.
-     * Il ne déplace pas la maid, ne cible rien et ne bloque aucun comportement TLM.
-     */
-    private static final class PresentBehavior extends Behavior<EntityMaid> {
-
-        private PresentBehavior() {
-            super(Map.of());
-        }
-
-        @Override
-        protected boolean checkExtraStartConditions(ServerLevel level, EntityMaid maid) {
-            return maid.getTask() == INSTANCE;
-        }
-
-        @Override
-        protected boolean canStillUse(ServerLevel level, EntityMaid maid, long gameTime) {
-            return false;
-        }
-
-        @Override
-        protected void start(ServerLevel level, EntityMaid maid, long gameTime) {
-        }
-
-        @Override
-        protected void tick(ServerLevel level, EntityMaid maid, long gameTime) {
-        }
     }
 }

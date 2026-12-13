@@ -40,6 +40,11 @@ public final class MiyabiNetwork {
                 .decoder(MaidGuiRequest::decode)
                 .consumerMainThread(MaidGuiRequest::handle)
                 .add();
+        channel.messageBuilder(OpenProfile.class, 3, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(OpenProfile::encode)
+                .decoder(OpenProfile::decode)
+                .consumerMainThread(OpenProfile::handle)
+                .add();
         channel.messageBuilder(ProfileReply.class, 1, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(ProfileReply::encode)
                 .decoder(ProfileReply::decode)
@@ -58,6 +63,13 @@ public final class MiyabiNetwork {
     public static void requestMaidGui(int entityId) {
         if (channel != null) {
             channel.sendToServer(new MaidGuiRequest(entityId));
+        }
+    }
+
+    /** Demande au client d'ouvrir la fiche d'une entité. Appelé côté serveur seulement. */
+    public static void openProfile(ServerPlayer player, int entityId) {
+        if (channel != null) {
+            channel.send(PacketDistributor.PLAYER.with(() -> player), new OpenProfile(entityId));
         }
     }
 

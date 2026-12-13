@@ -1,6 +1,7 @@
 {
   "mod.miyabi.name": "Miyabi Companion",
   "task.miyabi.companion": "Miyabi",
+  "item.miyabi.companion_token": "Jeton Miyabi",
   "gui.miyabi.button": "Miyabi",
   "gui.miyabi.profile.title": "Profil Miyabi",
   "gui.miyabi.loading": "Chargement...",
