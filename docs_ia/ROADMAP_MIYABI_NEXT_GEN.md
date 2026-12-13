@@ -2,7 +2,7 @@
 
 **Version** : 1.7 — 13 décembre 2026
 **Cible** : Minecraft 1.20.1, Forge, TLM 1.5.3, Monifactory comme validation finale de référence.
-**Statut** : plan proposé. R1, R2 et R3 sont amorcés. G3 est franchie avec réserve le 13 décembre 2026 (DEC-50). R4 est terminée et G4 est franchie avec réserve le 13 décembre 2026 (DEC-51 à DEC-65, S0 monde).
+**Statut** : plan proposé. R1, R2 et R3 sont amorcés. G3 est franchie avec réserve le 13 décembre 2026 (DEC-50). R4 est terminée et G4 est franchie avec réserve le 13 décembre 2026 (DEC-51 à DEC-65, S0 monde). R5 est amorcée le 13 décembre 2026 (DEC-66 à DEC-70).
 
 Marqueurs : **[V-C]** vérifié code, **[V-X]** vérifié compilation/exécution, **[D]** déduit, **[H]** hypothèse, **[P]** proposition.
 
@@ -255,6 +255,8 @@ Marqueurs : **[V-C]** vérifié code, **[V-X]** vérifié compilation/exécution
 | Toute décision a une explication | commande |
 | Un besoin critique n'est jamais ignoré | test |
 | Mode sans besoins sans rupture | test |
+
+*Tranche 5.1 — besoins, traits et arbitrage — 13 décembre 2026 [V-X].* `mind/Needs` porte cinq besoins de 0 à 100 (énergie, satiété, social, purpose, confort), avec une décroissance de 4 à 10 points par heure de jeu. `mind/Traits` tire six axes de 0 à 1 du profil. L'humeur est calculée de -100 à +100. `mind/UtilityArbiter` choisit une intention par urgence × poids, avec une marge de 5 %, un engagement de 200 ticks et un seuil critique de 20. Le score du focus est recalculé à chaque décision et tout besoin sous 20 casse l'engagement. Le travail de `Presence` fait avancer l'esprit dans la file et le budget de R4. `/miyabi mind <cible>` affiche besoins, traits, humeur et focus. Sur E0 : décroissance visible en 10 s, humeur 65 puis 62, 1236 travaux exécutés. Après la revue : esprit à 0,017 ms de moyenne à état stable, 1 travail au-delà de 1 ms sur 1236 (pause du thread), 107 tests, 0 échec, frontières OK. G5 n'est pas franchie.
 
 ---
 

@@ -1,6 +1,7 @@
 package com.miyabi.companion.tools;
 
 import com.miyabi.companion.Miyabi;
+import com.miyabi.companion.mind.Minds;
 import com.miyabi.companion.sim.Metrics;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
@@ -25,6 +26,7 @@ public final class MiyabiTick {
     @SubscribeEvent
     public static void onServerStarted(ServerStartedEvent event) {
         Metrics.reset();
+        Minds.clear();
         Metrics.SCHEDULER.bind(Thread.currentThread());
     }
 
@@ -32,6 +34,7 @@ public final class MiyabiTick {
     public static void onServerStopping(ServerStoppingEvent event) {
         Metrics.SCHEDULER.reset();
         Metrics.SCHEDULER.unbind();
+        Minds.clear();
     }
 
     @SubscribeEvent

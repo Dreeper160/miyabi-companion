@@ -21,7 +21,7 @@ public final class StatsReport {
     }
 
     public static List<String> lines(BrainCounters brain, TickMeter serverTick, TickMeter presence,
-                                     WorkScheduler scheduler, LodCounters lod) {
+                                     WorkScheduler scheduler, LodCounters lod, TickMeter mind) {
         List<String> lines = new ArrayList<>();
         lines.add("Miyabi stats");
         for (BrainCounters.Activity activity : BrainCounters.Activity.values()) {
@@ -37,6 +37,7 @@ public final class StatsReport {
                 + brain.totalViolations() + " violations");
         lines.add("  serveur   : " + tickLine(serverTick.summary()));
         lines.add("  presence  : " + tickLine(presence.summary()));
+        lines.add("  esprit    : " + tickLine(mind.summary()));
         lines.add("  file      : " + scheduler.queue().size() + " reportes, "
                 + scheduler.queue().submitted() + " soumis, "
                 + scheduler.queue().rejected() + " rejetes, "

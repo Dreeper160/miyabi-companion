@@ -2,6 +2,8 @@ package com.miyabi.companion.bootstrap;
 
 import com.github.tartaricacid.touhoulittlemaid.api.entity.ai.IExtraMaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
+import com.miyabi.companion.mind.Minds;
+import com.miyabi.companion.profile.CompanionProfile;
 import com.miyabi.companion.sim.BrainCounters;
 import com.miyabi.companion.sim.Lod;
 import com.miyabi.companion.sim.Metrics;
@@ -18,9 +20,9 @@ import java.util.Map;
 /**
  * M-00 — Points d'insertion Miyabi dans le cerveau TLM (DEC-04, DEC-48).
  *
- * <p>Le même comportement inerte est ajouté aux activités core, work et idle. Il ne décide
- * rien : il marque seulement la présence Miyabi et rend la main dans le même tick. Chaque
- * contrôle et chaque démarrage sont comptés (DEC-51).</p>
+ * <p>Le même comportement est ajouté aux activités core, work et idle. Il ne déplace rien :
+ * il soumet un travail de présence à la file, qui fait avancer l'esprit et rend la main dans
+ * le même tick. Chaque contrôle et chaque démarrage sont comptés (DEC-51).</p>
  */
 public final class MaidBrain implements IExtraMaidBrain {
 
@@ -57,6 +59,7 @@ public final class MaidBrain implements IExtraMaidBrain {
 
         private final BrainCounters.Activity activity;
         private Lod lod = Lod.FULL;
+        private java.util.UUID cachedProfileId;
 
         Presence(BrainCounters.Activity activity) {
             super(Map.of());
@@ -95,11 +98,26 @@ public final class MaidBrain implements IExtraMaidBrain {
             }
             Lod mode = lod;
             long now = level.getServer().getTickCount();
+            java.util.UUID profileId = profileId(maid);
             Metrics.SCHEDULER.submit(priorityFor(mode), now + 20L, now, () -> {
+                long mindBegin = System.nanoTime();
+                if (profileId != null) {
+                    Minds.of(profileId, now).tick(now);
+                }
+                Metrics.MIND.record(System.nanoTime() - mindBegin);
                 long begin = System.nanoTime();
                 Metrics.LOD.ran(mode, System.nanoTime() - begin);
                 Metrics.PRESENCE.record(System.nanoTime() - begin);
             });
+        }
+
+        private java.util.UUID profileId(EntityMaid maid) {
+            if (cachedProfileId == null) {
+                cachedProfileId = MaidProfiles.view(maid)
+                        .flatMap(view -> view.profile().map(CompanionProfile::profileId))
+                        .orElse(null);
+            }
+            return cachedProfileId;
         }
 
         private static int priorityFor(Lod mode) {

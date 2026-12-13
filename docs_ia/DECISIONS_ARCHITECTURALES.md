@@ -1,6 +1,6 @@
 # Décisions architecturales — Miyabi Companion Next Generation
 
-**Version** : 1.30 — 13 décembre 2026
+**Version** : 1.31 — 13 décembre 2026
 **Cible** : Minecraft 1.20.1, Forge, TLM 1.5.3, Monifactory.
 **Statut global** : toutes les décisions sont **proposées**. Aucune n'est acceptée. Les décisions marquées « bloquante » doivent être tranchées avant la phase indiquée.
 
@@ -1349,6 +1349,54 @@ La première fenêtre réduite valait 0,428 ms à cause d'un seul passage à 0,4
 
 **État de G4 au 13 décembre 2026. Franchie avec réserve.** Les cinq critères ont une preuve : report puis exécution (test et jeu), budget tenu sur 10 000 ticks (S0 banc), aucun thread étranger accepté (garde et tests), LOD réduit mesuré (11 fois moins de temps), S0 reproductible (banc identique, monde figé). Réserves : le travail de `Presence` reste un jalon mince ; la persistance de la file n'est pas décidée ; le S0 monde n'a été mesuré qu'une fois.
 
+### 8.33 R5 — besoins, traits et arbitrage — 13 décembre 2026
+
+| Champ | Contenu |
+|---|---|
+| Besoins | 5 : énergie, satiété, social, purpose, confort ; 0 à 100 |
+| Décroissance | 4 à 10 points par heure de jeu (1 000 ticks) |
+| Traits | 6 axes de 0 à 1 : curiosité, diligence, sociabilité, prudence, ordre, générosité |
+| Humeur | calculée de -100 à +100, jamais stockée |
+| Arbitrage | urgence × poids, marge de 5 %, engagement de 200 ticks, seuil critique 20 |
+| Intégration | le travail de `Presence` fait avancer l'esprit dans la file et le budget |
+
+**DEC-66 — Cinq besoins.** Chaque besoin vaut de 0 à 100 et démarre entre 70 et 90, tiré du profil. La décroissance dépend du temps écoulé, pas de la cadence de décision : un passage en LOD réduit ne change pas la faim. Les taux sont des constantes de cette version ; ils passeront en datapack quand un équilibrage réel les réclamera.
+
+**DEC-67 — Six traits.** Chaque axe vaut de 0 à 1 et vient du profil par `ProfileRandom`. Les traits ne changent pas les capacités : ils changent le poids d'un besoin dans l'arbitrage et la teinte de l'humeur. Une même maid garde ses traits après un redémarrage.
+
+**DEC-68 — Humeur dérivée.** L'humeur vaut la moyenne des besoins ramenée de -100 à +100, plus une teinte de traits. Elle n'est jamais stockée : elle se recalcule à chaque tick d'esprit.
+
+**DEC-69 — Arbitrage utilitaire.** Une seule intention active. Chaque intention vaut urgence × poids du trait. Une intention engagée depuis moins de 200 ticks garde la main, sauf si son besoin tombe sous 20. Sinon, une autre intention ne la remplace qu'avec 5 % de gain. Toute décision porte sa raison, affichée par `/miyabi mind`.
+
+**DEC-70 — Intégration à la file.** Le travail que `Presence` soumet fait avancer l'esprit : décroissance, humeur, arbitrage. Il passe donc par la file, le budget, l'échéance et le LOD de R4. Les esprits vivent en mémoire, un par profil ; un redémarrage recrée les besoins et garde les traits. Aucune action n'est encore branchée : le focus est un état, pas un geste. R6 s'en chargera.
+
+**Vérifié [V-X].** `BUILD SUCCESSFUL`, 107 tests, 0 échec, `checkMiyabiBoundaries : OK`.
+
+**Vérifié en jeu, 13 décembre 2026, E0.** Profil `5d2442f1`, maid en `miyabi:companion`, LOD forcé en plein.
+
+- À t0 : énergie 80,8, satiété 86,3, social 85,8, purpose 74,5, confort 85,8. Humeur 65. Focus « travailler », purpose 0,26 × 1,13.
+- Après 10 s : énergie 79,7, satiété 84,5, social 83,6, purpose 73,2, confort 84,9. Humeur 62. Même focus, score 0,302.
+- File : 321 travaux soumis et exécutés sur 328 ticks, 0 rejeté, 0 expiré.
+- Aucune exception Miyabi.
+
+**Revue à œil neuf, 13 décembre 2026.** Trois défauts corrigés avant commit.
+
+- Le score du focus était mémorisé et devenait faux. Il est maintenant recalculé à chaque décision : un besoin satisfait ne garde plus un vieux score. Test `aSatisfiedFocusLosesItsOldScore`.
+- Un besoin critique hors du focus attendait 200 ticks. L'engagement casse dès qu'un besoin quelconque tombe sous 20. Tests `aCriticalNeedOutsideTheFocusBreaksTheEngagement` et `aCriticalNeedBreaksTheEngagement`.
+- Le trait `caution` ne servait à rien. Il pèse maintenant sur le confort, avec l'ordre. Test `cautionWeighsOnComfort`.
+
+Deux corrections de qualité suivent : l'UUID de profil est lu une fois par `Presence` au lieu de chaque tick, et `Metrics.MIND` sépare le calcul d'esprit du temps mural du travail. `/miyabi stats` affiche la ligne `esprit`.
+
+**Pourquoi des travaux dépassaient 1 ms.** Le calcul est mince ; la cause était la chaîne de raison.
+
+- `String.format` pour la raison, à chaque tick, coûtait l'essentiel du temps tant que le code n'était pas compilé par la JVM. Remplacé par une concaténation : banc local, 0,57 µs par tick à chaud, 19,2 µs sur les 1 000 premiers.
+- Avant correction, sur E0 à état stable : esprit 0,207 ms de moyenne, p95 0,319 ms, max 7,407 ms, 7 travaux sur 413 au-delà de 1 ms.
+- Après correction, sur E0 à état stable (remise à zéro puis 20 s) : esprit 0,017 ms de moyenne, p95 0,033 ms, max 0,539 ms. Travail complet 0,020 ms de moyenne, max 1,695 ms. 807 travaux sur 1 236 sous 10 µs, 1 seul au-delà de 1 ms.
+- La présence seule (deux compteurs) mesure jusqu'à 1,468 ms : ces dépassements restants sont des pauses du thread, pas du calcul Miyabi. Le budget compte le temps mural, donc il les inclut.
+- Le premier passage (0,504 ms de moyenne, max 32,709 ms) mêlait chargement du monde, JIT et pauses. Il ne représente pas un état stable.
+
+**Conséquences.** R5 est amorcée : besoins, traits, humeur et arbitrage fonctionnent et passent par la file. Restent les seuils, les préférences et aversions, l'engagement éprouvé sur 100 cycles, la trace complète et la persistance des besoins. La table `Minds` ne retire pas encore les esprits des profils disparus : un esprit par profil vu, borné par le nombre de profils. G5 n'est pas franchie.
+
 ---
 
-**Statut** : 65 décisions, 28 acceptées (DEC-31 à DEC-42, DEC-50 à DEC-65), 22 vérifiées en jeu (DEC-33, DEC-38, DEC-40, DEC-41, DEC-42, DEC-43, DEC-49, DEC-51, DEC-52, DEC-53, DEC-54, DEC-55, DEC-56, DEC-57, DEC-58, DEC-59, DEC-60, DEC-61, DEC-62, DEC-63, DEC-64, DEC-65).
+**Statut** : 70 décisions, 33 acceptées (DEC-31 à DEC-42, DEC-50 à DEC-70), 27 vérifiées en jeu (DEC-33, DEC-38, DEC-40, DEC-41, DEC-42, DEC-43, DEC-49, DEC-51, DEC-52, DEC-53, DEC-54, DEC-55, DEC-56, DEC-57, DEC-58, DEC-59, DEC-60, DEC-61, DEC-62, DEC-63, DEC-64, DEC-65, DEC-66, DEC-67, DEC-68, DEC-69, DEC-70).

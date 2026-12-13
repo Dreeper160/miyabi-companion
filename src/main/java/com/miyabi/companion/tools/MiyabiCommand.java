@@ -4,6 +4,9 @@ import com.miyabi.companion.Miyabi;
 import com.miyabi.companion.bootstrap.MaidGuis;
 import com.miyabi.companion.bootstrap.MaidProfiles;
 import com.miyabi.companion.bootstrap.MaidTasks;
+import com.miyabi.companion.mind.CompanionMind;
+import com.miyabi.companion.mind.Minds;
+import com.miyabi.companion.profile.CompanionProfile;
 import com.miyabi.companion.sim.Lod;
 import com.miyabi.companion.sim.Metrics;
 import com.miyabi.companion.sim.ScenarioS0;
@@ -24,6 +27,7 @@ import net.minecraftforge.fml.common.Mod;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * M-15 — Commandes de diagnostic.
@@ -33,7 +37,8 @@ import java.util.Optional;
  * les tâches enregistrées. {@code /miyabi stats} lit les compteurs du cerveau, les temps de
  * tick et la file. {@code /miyabi work <n>} remplit la file pour l'essai. {@code /miyabi lod
  * <mode>} force le niveau de détail. {@code /miyabi budget [ms]} règle le budget.
- * {@code /miyabi bench s0 [ticks]} lance le scénario S0. Permission 2.
+ * {@code /miyabi bench s0 [ticks]} lance le scénario S0. {@code /miyabi mind <cible>} lit
+ * les besoins, l'humeur et la décision. Permission 2.
  */
 @Mod.EventBusSubscriber(modid = Miyabi.MOD_ID)
 public final class MiyabiCommand {
@@ -49,6 +54,9 @@ public final class MiyabiCommand {
                         .then(Commands.literal("profile")
                                 .then(Commands.argument("target", EntityArgument.entity())
                                         .executes(MiyabiCommand::profile)))
+                        .then(Commands.literal("mind")
+                                .then(Commands.argument("target", EntityArgument.entity())
+                                        .executes(MiyabiCommand::mind)))
                         .then(Commands.literal("tasks")
                                 .executes(MiyabiCommand::tasks))
                         .then(Commands.literal("task")
@@ -144,6 +152,25 @@ public final class MiyabiCommand {
         return 1;
     }
 
+    private static int mind(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        Entity target = EntityArgument.getEntity(context, "target");
+        Optional<MaidProfiles.MaidProfileView> view = MaidProfiles.view(target);
+        Optional<UUID> profileId = view.flatMap(value -> value.profile().map(CompanionProfile::profileId));
+        if (profileId.isEmpty()) {
+            context.getSource().sendFailure(Component.literal("Profil absent : aucun esprit."));
+            return 0;
+        }
+        Optional<CompanionMind> mind = Minds.find(profileId.get());
+        if (mind.isEmpty()) {
+            context.getSource().sendFailure(Component.literal(
+                    "Esprit pas encore evalue : attends un tick de la tache."));
+            return 0;
+        }
+        MindReport.lines(mind.get())
+                .forEach(line -> context.getSource().sendSuccess(() -> Component.literal(line), false));
+        return 1;
+    }
+
     private static int tasks(CommandContext<CommandSourceStack> context) {
         TaskReport.known(MaidTasks.known())
                 .forEach(line -> context.getSource().sendSuccess(() -> Component.literal(line), false));
@@ -151,7 +178,7 @@ public final class MiyabiCommand {
     }
 
     private static int stats(CommandContext<CommandSourceStack> context) {
-        StatsReport.lines(Metrics.BRAIN, Metrics.SERVER_TICK, Metrics.PRESENCE, Metrics.SCHEDULER, Metrics.LOD)
+        StatsReport.lines(Metrics.BRAIN, Metrics.SERVER_TICK, Metrics.PRESENCE, Metrics.SCHEDULER, Metrics.LOD, Metrics.MIND)
                 .forEach(line -> context.getSource().sendSuccess(() -> Component.literal(line), false));
         return 1;
     }

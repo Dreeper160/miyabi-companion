@@ -27,7 +27,7 @@ class StatsReportTest {
         presence.record(4_000L);
 
         List<String> lines = StatsReport.lines(brain, server, presence,
-                new WorkScheduler(new WorkQueue(8), System::nanoTime), new LodCounters());
+                new WorkScheduler(new WorkQueue(8), System::nanoTime), new LodCounters(), new TickMeter());
 
         assertEquals(List.of(
                 "Miyabi stats",
@@ -38,6 +38,7 @@ class StatsReportTest {
                 "  total     : 1 demarrages, 0 violations",
                 "  serveur   : 1 echantillons, moyenne 2.000 ms, p95 2.000 ms, max 2.000 ms",
                 "  presence  : 1 echantillons, moyenne 0.004 ms, p95 0.004 ms, max 0.004 ms",
+                "  esprit    : aucun echantillon",
                 "  file      : 0 reportes, 0 soumis, 0 rejetes, 0 expires",
                 "  budget    : 1.000 ms, 0 ticks, 0 executes, 0 echecs, 0 satures, dernier 0.000 ms",
                 "  travaux   : 0 chronometres, moyenne 0.000 ms, max 0.000 ms",
@@ -50,7 +51,7 @@ class StatsReportTest {
     @Test
     void anEmptyMeterSaysSo() {
         List<String> lines = StatsReport.lines(new BrainCounters(), new TickMeter(), new TickMeter(),
-                new WorkScheduler(new WorkQueue(8), System::nanoTime), new LodCounters());
+                new WorkScheduler(new WorkQueue(8), System::nanoTime), new LodCounters(), new TickMeter());
 
         assertEquals("  serveur   : aucun echantillon", lines.get(6));
         assertEquals("  presence  : aucun echantillon", lines.get(7));
