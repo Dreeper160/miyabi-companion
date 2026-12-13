@@ -17,6 +17,7 @@ public final class Minds {
 
     private static final Map<UUID, CompanionMind> MINDS = new ConcurrentHashMap<>();
     private static final Map<UUID, MindState> PENDING = new ConcurrentHashMap<>();
+    private static volatile NeedPolicy policy = NeedPolicy.ALL;
 
     private Minds() {
     }
@@ -24,8 +25,17 @@ public final class Minds {
     public static CompanionMind of(UUID profileId, long now) {
         return MINDS.computeIfAbsent(profileId, id -> {
             MindState saved = PENDING.remove(id);
-            return new CompanionMind(id, now, saved);
+            return new CompanionMind(id, now, saved, policy);
         });
+    }
+
+    /** Mode de besoins des esprits créés ensuite (D-09). */
+    public static void setPolicy(NeedPolicy next) {
+        policy = next == null ? NeedPolicy.ALL : next;
+    }
+
+    public static NeedPolicy policy() {
+        return policy;
     }
 
     public static Optional<CompanionMind> find(UUID profileId) {

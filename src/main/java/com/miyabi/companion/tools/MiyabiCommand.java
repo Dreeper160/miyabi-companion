@@ -40,7 +40,8 @@ import java.util.UUID;
  * tick et la file. {@code /miyabi work <n>} remplit la file pour l'essai. {@code /miyabi lod
  * <mode>} force le niveau de détail. {@code /miyabi budget [ms]} règle le budget.
  * {@code /miyabi bench s0 [ticks]} lance le scénario S0. {@code /miyabi bench mind} mesure
- * l'engagement sur 100 cycles. {@code /miyabi mind <cible>} lit les besoins, les goûts, la
+ * l'engagement sur 100 cycles ; {@code /miyabi bench profile <cible> [cycles]} le mesure avec
+ * les traits et les goûts réels du profil de la cible. {@code /miyabi mind <cible>} lit les besoins, les goûts, la
  * trace et la décision ; {@code /miyabi mind <cible> set <besoin> <valeur>} force un besoin
  * pour le diagnostic. Permission 2.
  */
@@ -98,6 +99,14 @@ public final class MiyabiCommand {
                                                         IntegerArgumentType.integer(1, 10_000))
                                                 .executes(context -> benchMind(context,
                                                         IntegerArgumentType.getInteger(context, "episodes")))))
+                                .then(Commands.literal("profile")
+                                        .then(Commands.argument("target", EntityArgument.entity())
+                                                .executes(context -> benchProfile(context,
+                                                        EngagementScenario.DEFAULT_EPISODES))
+                                                .then(Commands.argument("episodes",
+                                                                IntegerArgumentType.integer(1, 10_000))
+                                                        .executes(context -> benchProfile(context,
+                                                                IntegerArgumentType.getInteger(context, "episodes"))))))
                                 .then(Commands.literal("s0")
                                         .executes(context -> benchS0(context, ScenarioS0.DEFAULT_TICKS))
                                         .then(Commands.argument("ticks",
@@ -270,7 +279,24 @@ public final class MiyabiCommand {
     }
 
     private static int benchMind(CommandContext<CommandSourceStack> context, int episodes) {
-        EngagementReport.lines(EngagementScenario.run(episodes))
+        EngagementReport.lines(EngagementScenario.run(episodes, null, Minds.policy()))
+                .forEach(line -> context.getSource().sendSuccess(() -> Component.literal(line), false));
+        return 1;
+    }
+
+    private static int benchProfile(CommandContext<CommandSourceStack> context, int episodes)
+            throws CommandSyntaxException {
+        Entity target = EntityArgument.getEntity(context, "target");
+        Optional<CompanionProfile> profile = MaidProfiles.view(target)
+                .flatMap(view -> view.profile());
+        if (profile.isEmpty()) {
+            context.getSource().sendFailure(Component.literal("Profil absent : aucun esprit."));
+            return 0;
+        }
+        UUID id = profile.get().profileId();
+        EngagementReport.profileLines(id.toString().substring(0, 8),
+                        CompanionMind.traitsOf(id), CompanionMind.preferencesOf(id),
+                        EngagementScenario.run(episodes, id, Minds.policy()))
                 .forEach(line -> context.getSource().sendSuccess(() -> Component.literal(line), false));
         return 1;
     }

@@ -63,6 +63,21 @@ class CompanionMindTest {
     }
 
     @Test
+    void withoutNeedsTheFocusNeverChanges() {
+        CompanionMind mind = new CompanionMind(PROFILE, 0, null, NeedPolicy.WITHOUT_NEEDS);
+        Intent focus = mind.decision().intent();
+
+        for (long now = 20; now <= 20_000; now += 20) {
+            mind.tick(now);
+        }
+
+        assertEquals(focus, mind.decision().intent());
+        assertEquals(1, mind.trace().changes());
+        assertEquals(NeedPolicy.WITHOUT_NEEDS, mind.policy());
+        assertEquals("sans besoins", mind.decision().reason());
+    }
+
+    @Test
     void traitsComeFromTheProfile() {
         CompanionMind first = new CompanionMind(PROFILE, 0);
         CompanionMind second = new CompanionMind(PROFILE, 500);

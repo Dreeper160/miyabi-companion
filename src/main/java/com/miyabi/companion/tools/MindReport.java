@@ -27,6 +27,7 @@ public final class MindReport {
         List<String> lines = new ArrayList<>();
         lines.add("Miyabi mind");
         lines.add("  profil    : " + mind.profileId().toString().substring(0, 8));
+        lines.add("  mode      : " + mind.policy().label());
         for (Need need : Need.values()) {
             lines.add(String.format(Locale.ROOT, "  %-9s : %.1f (seuil %.0f)",
                     need.label(), mind.needs().value(need), need.critical()));

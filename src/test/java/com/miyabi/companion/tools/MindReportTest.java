@@ -20,13 +20,14 @@ class MindReportTest {
 
         assertEquals("Miyabi mind", lines.get(0));
         assertEquals("  profil    : ed5f28a3", lines.get(1));
-        assertTrue(lines.get(2).contains("seuil 20"));
-        assertTrue(lines.get(7).contains("curiosite"));
-        assertEquals("  humeur    : " + mind.mood(), lines.get(8));
-        assertTrue(lines.get(9).startsWith("  gouts     : prefere "));
-        assertTrue(lines.get(10).startsWith("  focus     : "));
-        assertEquals("  trace     : 1 changements", lines.get(11));
-        assertTrue(lines.get(12).contains("depart"));
-        assertEquals(13, lines.size());
+        assertEquals("  mode      : besoins", lines.get(2));
+        assertTrue(lines.get(3).contains("seuil 20"));
+        assertTrue(lines.get(8).contains("curiosite"));
+        assertEquals("  humeur    : " + mind.mood(), lines.get(9));
+        assertTrue(lines.get(10).startsWith("  gouts     : prefere "));
+        assertTrue(lines.get(11).startsWith("  focus     : "));
+        assertEquals("  trace     : 1 changements", lines.get(12));
+        assertTrue(lines.get(13).contains("depart"));
+        assertEquals(14, lines.size());
     }
 }

@@ -18,6 +18,17 @@ class UtilityArbiterTest {
         return new Needs(values);
     }
 
+    private static Needs full(double energy, double satiety, double social,
+                             double purpose, double comfort) {
+        Map<Need, Double> values = new EnumMap<>(Need.class);
+        values.put(Need.ENERGY, energy);
+        values.put(Need.SATIETY, satiety);
+        values.put(Need.SOCIAL, social);
+        values.put(Need.PURPOSE, purpose);
+        values.put(Need.COMFORT, comfort);
+        return new Needs(values);
+    }
+
     @Test
     void theMostUrgentNeedWins() {
         UtilityArbiter arbiter = new UtilityArbiter();
@@ -88,6 +99,43 @@ class UtilityArbiterTest {
         Decision decision = arbiter.decide(needs(49.0, 50.0), NEUTRAL, 400);
 
         assertEquals(first.intent(), decision.intent());
+    }
+
+    @Test
+    void aCriticalNeedOutranksANonCriticalNeed() {
+        UtilityArbiter arbiter = new UtilityArbiter();
+        Traits sociable = new Traits(0.5, 0.5, 1.0, 0.5, 0.5, 0.5);
+        Needs needs = full(80.0, 80.0, 32.8, 24.5, 80.0);
+
+        assertEquals(Intent.WORK, arbiter.decide(needs, sociable, Preferences.NEUTRAL, 0).intent());
+        assertEquals(Intent.WORK,
+                arbiter.decide(needs, sociable, Preferences.NEUTRAL, 60).intent());
+    }
+
+    @Test
+    void anAvoidedCriticalFocusIsNotAbandoned() {
+        UtilityArbiter arbiter = new UtilityArbiter();
+        Traits reserved = new Traits(0.5, 0.5, 0.2, 0.5, 0.5, 0.5);
+        Preferences avoidTalk = new Preferences(Intent.EAT, Intent.TALK);
+
+        arbiter.decide(full(80.0, 80.0, 14.4, 80.0, 80.0), reserved, avoidTalk, 0);
+        Decision decision = arbiter.decide(full(25.4, 80.0, 14.4, 80.0, 80.0), reserved, avoidTalk, 60);
+
+        assertEquals(Intent.TALK, decision.intent());
+    }
+
+    @Test
+    void withoutNeedsTheFocusIsStable() {
+        UtilityArbiter arbiter = new UtilityArbiter();
+        Needs needs = full(5.0, 5.0, 5.0, 5.0, 5.0);
+
+        Decision first = arbiter.decide(needs, NEUTRAL, Preferences.NEUTRAL,
+                NeedPolicy.WITHOUT_NEEDS, 0);
+        Decision later = arbiter.decide(needs, NEUTRAL, Preferences.NEUTRAL,
+                NeedPolicy.WITHOUT_NEEDS, 10_000);
+
+        assertEquals(first.intent(), later.intent());
+        assertEquals(UtilityArbiter.WITHOUT_NEEDS, later.reason());
     }
 
     @Test
