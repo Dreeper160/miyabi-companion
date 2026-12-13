@@ -1,6 +1,6 @@
 # Décisions architecturales — Miyabi Companion Next Generation
 
-**Version** : 1.27 — 13 décembre 2026
+**Version** : 1.28 — 13 décembre 2026
 **Cible** : Minecraft 1.20.1, Forge, TLM 1.5.3, Monifactory.
 **Statut global** : toutes les décisions sont **proposées**. Aucune n'est acceptée. Les décisions marquées « bloquante » doivent être tranchées avant la phase indiquée.
 
@@ -1263,8 +1263,35 @@ Les neuf documents Markdown actifs passent de la racine à `docs_ia/`. `ARCHIVE_
 
 La première fenêtre réduite valait 0,428 ms à cause d'un seul passage à 0,414 ms au démarrage. Après chauffe, le temps cumulé est 11 fois plus bas qu'en plein et les travaux 7 fois moins nombreux. Le coût par passage reste voisin : c'est la fréquence qui baisse.
 
-**Conséquences.** Le critère « LOD réduit mesurable » de G4 est rempli. G4 reste ouverte : échéances éprouvées, priorités réellement utilisées, persistance éventuelle, scénario S0 et budget réglable manquent.
+**Conséquences.** Le critère « LOD réduit mesurable » de G4 est rempli. G4 reste ouverte : échéances éprouvées, priorités réellement utilisées, persistance éventuelle et budget réglable manquent.
+
+### 8.30 R4 — budget réglable et scénario S0 — 13 décembre 2026
+
+| Champ | Contenu |
+|---|---|
+| Budget | réglable de 0 à 50 ms, défaut 1 ms, en mémoire |
+| Commande | `/miyabi budget` et `/miyabi budget <ms>` |
+| S0 | `sim/ScenarioS0` : 10 000 ticks, 1 travail de 0,1 ms par tick, rafale de 20 tous les 20 ticks |
+| Rapport | `/miyabi bench s0 [ticks]`, texte `ScenarioReport` |
+
+**DEC-59 — Budget réglable.** `/miyabi budget <ms>` change le budget du prochain tick, de 0 à 50 ms, sans redémarrage. La valeur reste en mémoire : un redémarrage revient à 1 ms. Aucun fichier de configuration avant qu'un besoin réel l'exige. Un budget de 0 affame la file ; c'est utile au banc, pas en jeu.
+
+**DEC-60 — S0 du banc.** S0 signifie ici : aucune maid, aucun monde, une charge synthétique déterministe. Le tick dure 50 ms simulées. Chaque tick soumet un travail de 0,1 ms ; tous les 20 ticks, une rafale de 20 travaux ajoute 2 ms. Le scénario tourne hors de l'horloge réelle et ne dépend pas du monde : deux passages donnent le même rapport. Le S0 monde de l'architecture (10 min, 0 maid) reste une validation séparée, plus tard.
+
+**Vérifié [V-X].** `BUILD SUCCESSFUL in 1m 28s`, 74 tests, 0 échec, `checkMiyabiBoundaries : OK`.
+
+**Vérifié en jeu, 13 décembre 2026, E0.**
+
+- Budget 1 ms, 10 000 ticks : 20 000 soumis, 19 989 exécutés, 11 en file à la fin, 0 rejeté, 0 échec, file maximale 11, 999 ticks saturés, 0 dépassement, 1998,9 ms de travail simulé.
+- Deux passages identiques : `diff` vide.
+- Budget 2 ms : 19 999 exécutés, 500 ticks saturés, 0 dépassement.
+- Budget 0 ms sur 1 000 ticks : 0 exécuté, file maximale 2 000, 0 rejeté, 1 000 ticks saturés.
+- Aucune exception Miyabi. Budget remis à 1 ms.
+
+**Lecture.** Le budget est tenu : aucun passage ne dépasse 1 ms et aucun travail n'est perdu. Les 11 travaux restants viennent de la rafale du dernier tick ; ils sont comptés, pas oubliés. Un budget nul ne perd rien tant que la file n'est pas pleine : le travail attend.
+
+**Conséquences.** VAL-004 et VAL-005 sont remplis au niveau du banc. G4 reste ouverte : priorités réellement utilisées, échéances éprouvées, persistance éventuelle et S0 monde à faire.
 
 ---
 
-**Statut** : 58 décisions, 21 acceptées (DEC-31 à DEC-42, DEC-50 à DEC-58), 15 vérifiées en jeu (DEC-33, DEC-38, DEC-40, DEC-41, DEC-42, DEC-43, DEC-49, DEC-51, DEC-52, DEC-53, DEC-54, DEC-55, DEC-56, DEC-57, DEC-58).
+**Statut** : 60 décisions, 23 acceptées (DEC-31 à DEC-42, DEC-50 à DEC-60), 17 vérifiées en jeu (DEC-33, DEC-38, DEC-40, DEC-41, DEC-42, DEC-43, DEC-49, DEC-51, DEC-52, DEC-53, DEC-54, DEC-55, DEC-56, DEC-57, DEC-58, DEC-59, DEC-60).

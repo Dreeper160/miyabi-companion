@@ -69,6 +69,19 @@ class WorkSchedulerTest {
     }
 
     @Test
+    void aChangedBudgetAppliesToTheNextRun() {
+        FakeClock clock = new FakeClock();
+        WorkScheduler scheduler = new WorkScheduler(new WorkQueue(8), clock);
+        scheduler.setBudgetNanos(0);
+        scheduler.queue().offer(0, 0, () -> clock.add(400_000L));
+
+        WorkScheduler.RunReport report = scheduler.run(1, true);
+
+        assertEquals(0, report.executed());
+        assertEquals(0L, scheduler.budgetNanos());
+    }
+
+    @Test
     void workRefusesAnotherThread() {
         WorkScheduler scheduler = new WorkScheduler(new WorkQueue(8), new FakeClock());
 

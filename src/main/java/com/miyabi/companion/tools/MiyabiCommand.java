@@ -6,6 +6,7 @@ import com.miyabi.companion.bootstrap.MaidProfiles;
 import com.miyabi.companion.bootstrap.MaidTasks;
 import com.miyabi.companion.sim.Lod;
 import com.miyabi.companion.sim.Metrics;
+import com.miyabi.companion.sim.ScenarioS0;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
@@ -31,7 +32,8 @@ import java.util.Optional;
  * {@code /miyabi task <cible> [<id>]} lit ou affecte la tâche. {@code /miyabi tasks} liste
  * les tâches enregistrées. {@code /miyabi stats} lit les compteurs du cerveau, les temps de
  * tick et la file. {@code /miyabi work <n>} remplit la file pour l'essai. {@code /miyabi lod
- * <mode>} force le niveau de détail. Réservées au niveau de permission 2.
+ * <mode>} force le niveau de détail. {@code /miyabi budget [ms]} règle le budget.
+ * {@code /miyabi bench s0 [ticks]} lance le scénario S0. Permission 2.
  */
 @Mod.EventBusSubscriber(modid = Miyabi.MOD_ID)
 public final class MiyabiCommand {
@@ -66,7 +68,18 @@ public final class MiyabiCommand {
                                         .executes(MiyabiCommand::enqueueWork)))
                         .then(Commands.literal("lod")
                                 .then(Commands.argument("mode", StringArgumentType.word())
-                                        .executes(MiyabiCommand::setLod))));
+                                        .executes(MiyabiCommand::setLod)))
+                        .then(Commands.literal("budget")
+                                .executes(MiyabiCommand::budget)
+                                .then(Commands.argument("ms", IntegerArgumentType.integer(0, 50))
+                                        .executes(MiyabiCommand::setBudget)))
+                        .then(Commands.literal("bench")
+                                .then(Commands.literal("s0")
+                                        .executes(context -> benchS0(context, ScenarioS0.DEFAULT_TICKS))
+                                        .then(Commands.argument("ticks",
+                                                        IntegerArgumentType.integer(100, 100_000))
+                                                .executes(context -> benchS0(context,
+                                                        IntegerArgumentType.getInteger(context, "ticks")))))));
     }
 
     private static int profile(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
@@ -161,6 +174,28 @@ public final class MiyabiCommand {
     private static int resetStats(CommandContext<CommandSourceStack> context) {
         Metrics.reset();
         StatsReport.reset()
+                .forEach(line -> context.getSource().sendSuccess(() -> Component.literal(line), false));
+        return 1;
+    }
+
+    private static int budget(CommandContext<CommandSourceStack> context) {
+        long nanos = Metrics.SCHEDULER.budgetNanos();
+        context.getSource().sendSuccess(() -> Component.literal(
+                "Miyabi budget : " + nanos / 1_000_000 + " ms"), false);
+        return 1;
+    }
+
+    private static int setBudget(CommandContext<CommandSourceStack> context) {
+        int ms = IntegerArgumentType.getInteger(context, "ms");
+        Metrics.SCHEDULER.setBudgetNanos(ms * 1_000_000L);
+        context.getSource().sendSuccess(() -> Component.literal("Miyabi budget : " + ms + " ms"), false);
+        return 1;
+    }
+
+    private static int benchS0(CommandContext<CommandSourceStack> context, int ticks) {
+        int safeTicks = Math.min(ticks, 100_000);
+        ScenarioS0.Result result = ScenarioS0.run(safeTicks, Metrics.SCHEDULER.budgetNanos());
+        ScenarioReport.lines(result, Metrics.SCHEDULER.budgetNanos())
                 .forEach(line -> context.getSource().sendSuccess(() -> Component.literal(line), false));
         return 1;
     }

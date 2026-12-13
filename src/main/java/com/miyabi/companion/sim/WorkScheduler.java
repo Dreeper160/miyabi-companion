@@ -19,7 +19,7 @@ public final class WorkScheduler {
 
     private final WorkQueue queue;
     private final LongSupplier clock;
-    private final long budgetNanos;
+    private volatile long budgetNanos;
     private long executed;
     private long failed;
     private long runTicks;
@@ -77,6 +77,11 @@ public final class WorkScheduler {
 
     public long budgetNanos() {
         return budgetNanos;
+    }
+
+    /** Change le budget du prochain tick. Une valeur négative vaut zéro. */
+    public void setBudgetNanos(long nanos) {
+        budgetNanos = Math.max(0L, nanos);
     }
 
     public long executed() {
