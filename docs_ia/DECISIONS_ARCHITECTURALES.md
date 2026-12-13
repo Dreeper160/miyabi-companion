@@ -1,6 +1,6 @@
 # Décisions architecturales — Miyabi Companion Next Generation
 
-**Version** : 1.29 — 13 décembre 2026
+**Version** : 1.30 — 13 décembre 2026
 **Cible** : Minecraft 1.20.1, Forge, TLM 1.5.3, Monifactory.
 **Statut global** : toutes les décisions sont **proposées**. Aucune n'est acceptée. Les décisions marquées « bloquante » doivent être tranchées avant la phase indiquée.
 
@@ -1330,6 +1330,24 @@ La première fenêtre réduite valait 0,428 ms à cause d'un seul passage à 0,4
 **Revue à œil neuf, corrections.** Configuration déplacée dans `bootstrap`, faute de paquet hors convention. `boundThread` est volatile et vérifié aussi à l'exécution. La file et les compteurs sont vidés à l'arrêt du serveur : plus de travaux d'un monde à l'autre. Le prélèvement ne parcourt plus la liste deux fois. Les références DEC sont corrigées. Le test de famine vérifie le tick de passage (200) ; un test remplit les 1024 places et les vide sans perte.
 
 **Conséquences.** Les critères « aucun travail perdu après report » et « aucune décision hors thread » ont maintenant un test et un usage réel. G4 reste ouverte pour le S0 monde et la décision de persistance.
+
+### 8.32 R4 — S0 monde et clôture de G4 — 13 décembre 2026
+
+| Champ | Contenu |
+|---|---|
+| Monde | `s0`, graine 424242, `minecraft:flat`, sans structure |
+| Réglages | difficulté peaceful, view et simulation 10, aucune créature, aucun joueur |
+| Durée | 602 s, 12 069 ticks |
+| Maids | 0 au départ, 0 à la fin |
+| Tick serveur | moyenne 1,278 ms, p95 2,153 ms, maximum 142,450 ms |
+| TPS | 20,000 sur les trois dimensions |
+| File | 0 soumis, 0 exécuté, 0 rejeté, 0 expiré |
+
+**Mesure.** Le monde est neuf, généré avec la graine fixe. Le serveur démarre, ne reçoit aucun joueur et aucune maid, puis tourne 602 s. Le relevé vient de `/miyabi stats` et de `/forge tps`. Deux erreurs au démarrage, sans effet : clé `layers` absente du preset flat (vanilla utilise le preset par défaut) et table Patchouli.
+
+**Comparaison avec le S0 du banc.** Le banc simule 10 000 ticks avec 20 000 travaux et 1 ms de budget : 999 ticks saturés, 0 dépassement, 1 998,9 ms de travail simulé. Le monde ne soumet aucun travail : la file reste vide et le budget n'est pas utilisé. Le monde mesure la base réelle du serveur, 1,278 ms par tick en moyenne, avec un p95 de 2,153 ms. Le banc mesure la capacité du planificateur ; le monde mesure la marge disponible. Les deux sont reproductibles : le banc donne deux rapports identiques, le monde a une graine et des réglages figés.
+
+**État de G4 au 13 décembre 2026. Franchie avec réserve.** Les cinq critères ont une preuve : report puis exécution (test et jeu), budget tenu sur 10 000 ticks (S0 banc), aucun thread étranger accepté (garde et tests), LOD réduit mesuré (11 fois moins de temps), S0 reproductible (banc identique, monde figé). Réserves : le travail de `Presence` reste un jalon mince ; la persistance de la file n'est pas décidée ; le S0 monde n'a été mesuré qu'une fois.
 
 ---
 

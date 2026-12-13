@@ -2,7 +2,7 @@
 
 **Version** : 1.7 — 13 décembre 2026
 **Cible** : Minecraft 1.20.1, Forge, TLM 1.5.3, Monifactory comme validation finale de référence.
-**Statut** : plan proposé. R1, R2 et R3 sont amorcés. G3 est franchie avec réserve le 13 décembre 2026 (DEC-50). R4 est en cours : instrumentation, file de travaux et budget par tick (DEC-51 à DEC-55).
+**Statut** : plan proposé. R1, R2 et R3 sont amorcés. G3 est franchie avec réserve le 13 décembre 2026 (DEC-50). R4 est terminée et G4 est franchie avec réserve le 13 décembre 2026 (DEC-51 à DEC-65, S0 monde).
 
 Marqueurs : **[V-C]** vérifié code, **[V-X]** vérifié compilation/exécution, **[D]** déduit, **[H]** hypothèse, **[P]** proposition.
 
@@ -216,7 +216,7 @@ Marqueurs : **[V-C]** vérifié code, **[V-X]** vérifié compilation/exécution
 | Budget respecté sur 10 000 ticks | VAL-004 — S0, 0 dépassement, 11 travaux reportés |
 | Aucune décision hors thread serveur | soumission et exécution refusent un autre thread, DEC-62 |
 | LOD réduit mesurable | rapport — tranche 4.3, réduit 11 fois moins de temps |
-| Scénario S0 reproductible | VAL-005 — deux passages identiques |
+| Scénario S0 reproductible | VAL-005 — banc identique, S0 monde 12 069 ticks |
 
 *Tranche 4.1 — instrumentation — 13 décembre 2026 [V-X].* `sim/BrainCounters` compte les contrôles, les refus, les démarrages et les violations par activité. `sim/TickMeter` garde 256 échantillons et donne moyenne, p95 et maximum. `tools/MiyabiTick` mesure le tick serveur de START à END. `/miyabi stats` affiche tout, `/miyabi stats reset` remet à zéro. Sur E0 : 0 maid, compteurs à zéro ; une maid en idle donne 133 contrôles et 133 refus, 0 démarrage ; la même maid en `miyabi:companion` donne 130 démarrages et 0 violation. Tick serveur : moyenne 3,99 ms, p95 10,27 ms, max 40,78 ms. Un démarrage de `Presence` coûte 0,002 ms au maximum. 50 tests, 0 échec, frontières OK. G4 reste ouverte.
 
@@ -227,6 +227,10 @@ Marqueurs : **[V-C]** vérifié code, **[V-X]** vérifié compilation/exécution
 *Tranche 4.4 — budget réglable et S0 — 13 décembre 2026 [V-X].* `/miyabi budget <ms>` règle le budget de 0 à 50 ms, en mémoire. `sim/ScenarioS0` simule 10 000 ticks hors horloge réelle : 1 travail de 0,1 ms par tick, rafale de 20 tous les 20 ticks, tick de 50 ms. `/miyabi bench s0 [ticks]` affiche le rapport. Sur E0 à 1 ms : 20 000 soumis, 19 989 exécutés, 11 en file, 0 rejeté, 0 dépassement, 999 ticks saturés. Deux passages identiques. À 2 ms : 19 999 exécutés, 500 saturés. À 0 ms sur 1 000 ticks : 0 exécuté, file maximale 2 000. 74 tests, 0 échec, frontières OK.
 
 *Tranche 4.5 — file réelle et configuration — 13 décembre 2026 [V-X].* `Presence` soumet maintenant son travail à la file, priorité 10, 5 ou 1 selon le LOD et échéance de 20 ticks. La file vieillit les travaux d'un point par 20 ticks. La soumission et l'exécution refusent un autre thread. Chaque travail est chronométré et rangé dans quatre tranches. Le budget vit dans `config/miyabi-common.toml` (`budgetMs`, 0 à 50). `sim/ProfileRandom` donne un aléa déterministe par profil. Sur E0 : plein 8 s, 171 travaux soumis et exécutés, moyenne 0,012 ms ; budget 0, 297 travaux en attente ; retour à 1 ms, 341 expirés et 86 exécutés. 87 tests, 0 échec, frontières OK. Revue à œil neuf : garde de thread rendue intrinsèque et volatile, file vidée à l'arrêt du serveur, configuration déplacée dans `bootstrap`, test de famine daté, test de capacité pleine.
+
+*Tranche 4.6 — S0 monde — 13 décembre 2026 [V-X].* Monde neuf `s0`, graine 424242, flat, sans structure, sans créature, difficulté peaceful, view et simulation 10. 602 s, 12 069 ticks, 0 maid au départ et à la fin. Tick serveur : moyenne 1,278 ms, p95 2,153 ms, maximum 142,450 ms. TPS 20,000. File vide, budget inutilisé. Comparé au banc : le banc mesure la capacité (20 000 travaux, 999 ticks saturés), le monde mesure la base (1,278 ms par tick). Deux erreurs de démarrage sans effet : preset flat sans `layers`, table Patchouli.
+
+**État de G4 au 13 décembre 2026. Franchie avec réserve.** Preuves : report puis exécution, budget tenu sur 10 000 ticks, garde de thread, LOD mesuré, S0 reproductible. Réserves : travail de `Presence` encore mince, persistance de la file non décidée, S0 monde mesuré une fois.
 
 ---
 
