@@ -9,8 +9,8 @@ import net.minecraftforge.fml.common.Mod;
 /**
  * M-15 — Crochet de mesure du tick serveur (DEC-52).
  *
- * <p>Mesure la durée entre le début et la fin d'un tick serveur. Cette base servira de
- * référence au budget de R4 ; aucun seuil n'est appliqué pour l'instant.</p>
+ * <p>À la fin du tick, exécute la file de travaux dans son budget, puis mesure la durée du
+ * tick entier. Le coût de la file est donc compris dans la mesure.</p>
  */
 @Mod.EventBusSubscriber(modid = Miyabi.MOD_ID)
 public final class MiyabiTick {
@@ -26,6 +26,7 @@ public final class MiyabiTick {
             startNanos = System.nanoTime();
             return;
         }
+        Metrics.SCHEDULER.run(event.getServer().getTickCount(), event.getServer().isSameThread());
         if (startNanos != 0) {
             Metrics.SERVER_TICK.record(System.nanoTime() - startNanos);
         }

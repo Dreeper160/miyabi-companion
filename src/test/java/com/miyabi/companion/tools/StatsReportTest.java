@@ -2,6 +2,8 @@ package com.miyabi.companion.tools;
 
 import com.miyabi.companion.sim.BrainCounters;
 import com.miyabi.companion.sim.TickMeter;
+import com.miyabi.companion.sim.WorkQueue;
+import com.miyabi.companion.sim.WorkScheduler;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -23,7 +25,8 @@ class StatsReportTest {
         TickMeter presence = new TickMeter();
         presence.record(4_000L);
 
-        List<String> lines = StatsReport.lines(brain, server, presence);
+        List<String> lines = StatsReport.lines(brain, server, presence,
+                new WorkScheduler(new WorkQueue(8), System::nanoTime));
 
         assertEquals(List.of(
                 "Miyabi stats",
@@ -33,13 +36,16 @@ class StatsReportTest {
                 "  task      : 0 controles, 0 refus, 0 demarrages, 0 violations",
                 "  total     : 1 demarrages, 0 violations",
                 "  serveur   : 1 echantillons, moyenne 2.000 ms, p95 2.000 ms, max 2.000 ms",
-                "  presence  : 1 echantillons, moyenne 0.004 ms, p95 0.004 ms, max 0.004 ms"),
+                "  presence  : 1 echantillons, moyenne 0.004 ms, p95 0.004 ms, max 0.004 ms",
+                "  file      : 0 reportes, 0 soumis, 0 rejetes, 0 expires",
+                "  budget    : 1.000 ms, 0 ticks, 0 executes, 0 echecs, 0 satures, dernier 0.000 ms"),
                 lines);
     }
 
     @Test
     void anEmptyMeterSaysSo() {
-        List<String> lines = StatsReport.lines(new BrainCounters(), new TickMeter(), new TickMeter());
+        List<String> lines = StatsReport.lines(new BrainCounters(), new TickMeter(), new TickMeter(),
+                new WorkScheduler(new WorkQueue(8), System::nanoTime));
 
         assertEquals("  serveur   : aucun echantillon", lines.get(6));
         assertEquals("  presence  : aucun echantillon", lines.get(7));

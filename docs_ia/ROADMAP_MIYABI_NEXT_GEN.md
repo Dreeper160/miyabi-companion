@@ -2,7 +2,7 @@
 
 **Version** : 1.7 — 13 décembre 2026
 **Cible** : Minecraft 1.20.1, Forge, TLM 1.5.3, Monifactory comme validation finale de référence.
-**Statut** : plan proposé. R1, R2 et R3 sont amorcés. G3 est franchie avec réserve le 13 décembre 2026 (DEC-50). R4 est amorcée par l'instrumentation le 13 décembre 2026 (DEC-51, DEC-52).
+**Statut** : plan proposé. R1, R2 et R3 sont amorcés. G3 est franchie avec réserve le 13 décembre 2026 (DEC-50). R4 est en cours : instrumentation, file de travaux et budget par tick (DEC-51 à DEC-55).
 
 Marqueurs : **[V-C]** vérifié code, **[V-X]** vérifié compilation/exécution, **[D]** déduit, **[H]** hypothèse, **[P]** proposition.
 
@@ -219,6 +219,8 @@ Marqueurs : **[V-C]** vérifié code, **[V-X]** vérifié compilation/exécution
 | Scénario S0 reproductible | VAL-005 |
 
 *Tranche 4.1 — instrumentation — 13 décembre 2026 [V-X].* `sim/BrainCounters` compte les contrôles, les refus, les démarrages et les violations par activité. `sim/TickMeter` garde 256 échantillons et donne moyenne, p95 et maximum. `tools/MiyabiTick` mesure le tick serveur de START à END. `/miyabi stats` affiche tout, `/miyabi stats reset` remet à zéro. Sur E0 : 0 maid, compteurs à zéro ; une maid en idle donne 133 contrôles et 133 refus, 0 démarrage ; la même maid en `miyabi:companion` donne 130 démarrages et 0 violation. Tick serveur : moyenne 3,99 ms, p95 10,27 ms, max 40,78 ms. Un démarrage de `Presence` coûte 0,002 ms au maximum. 50 tests, 0 échec, frontières OK. G4 reste ouverte.
+
+*Tranche 4.2 — file et budget — 13 décembre 2026 [V-X].* `sim/WorkQueue` garde 1024 travaux, triés par priorité puis par arrivée, avec échéance en tick. `sim/WorkScheduler` exécute la file dans un budget de 1 ms par tick, reporte le reste et compte les ticks saturés, les échecs et les expirations. Le planificateur tourne à la fin du tick serveur, avant l'échantillon de durée, et refuse un autre thread. `/miyabi work <n>` remplit la file ; `/miyabi stats` montre la file et le budget. Sur E0 : 500 travaux exécutés en 3 ticks saturés ; deux lots de 1024, 2548 travaux au total, 0 rejeté, 6 ticks saturés. 59 tests, 0 échec, frontières OK.
 
 ---
 

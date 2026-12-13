@@ -1,6 +1,6 @@
 # Décisions architecturales — Miyabi Companion Next Generation
 
-**Version** : 1.25 — 13 décembre 2026
+**Version** : 1.26 — 13 décembre 2026
 **Cible** : Minecraft 1.20.1, Forge, TLM 1.5.3, Monifactory.
 **Statut global** : toutes les décisions sont **proposées**. Aucune n'est acceptée. Les décisions marquées « bloquante » doivent être tranchées avant la phase indiquée.
 
@@ -1209,6 +1209,33 @@ Les neuf documents Markdown actifs passent de la racine à `docs_ia/`. `ARCHIVE_
 
 **Conséquences.** `/miyabi stats` devient la preuve du critère « aucun comportement hors activité ». La réserve de G3 sur la trace est levée. Le budget de R4 se mesurera sur `serveur` et `presence`.
 
+### 8.28 R4 — file de travaux et budget, conception — 13 décembre 2026
+
+| Champ | Contenu |
+|---|---|
+| File | `sim/WorkQueue` : 1024 travaux, priorité décroissante, FIFO à priorité égale, échéance en tick |
+| Budget | `sim/WorkScheduler` : 1 ms par tick, arrêt au dépassement, report au tick suivant |
+| Crochet | fin de tick serveur, avant l'échantillon de durée, assertion de thread |
+| Commande | `/miyabi work <n>` remplit la file pour l'essai |
+
+**DEC-53 — File bornée.** Une priorité plus grande passe avant ; à priorité égale, l'ordre d'arrivée décide. Une échéance positive est un tick : un travail dont l'échéance est passée est jeté au prélèvement et compté. Une file pleine refuse le travail et le compte. La file est en mémoire : elle est perdue à l'arrêt du serveur. Aucune persistance avant qu'un besoin réel l'exige.
+
+**DEC-54 — Budget coopératif.** Le budget vaut 1 ms par tick. La boucle vérifie l'horloge avant chaque travail. Un travail plus long que le budget n'est pas interrompu : le dépassement est mesuré, pas corrigé. Le reste de la file attend le tick suivant. Une exception dans un travail est comptée, le travail est perdu et le tick continue. L'horloge est injectée : les tests sont déterministes.
+
+**DEC-55 — Crochet et thread.** Le planificateur tourne à la fin du tick serveur, avant l'échantillon de durée : son coût entre donc dans la mesure du tick. Il refuse de tourner hors du thread serveur (`MinecraftServer.isSameThread()`) et lève une exception. `/miyabi work <n>` soumet des travaux vides, priorité 0, sans échéance, pour l'essai.
+
+**Vérifié [V-X].** `BUILD SUCCESSFUL in 1m 3s`, 59 tests, 0 échec, `checkMiyabiBoundaries : OK` (tâche `check`).
+
+**Vérifié en jeu, 13 décembre 2026, E0.**
+
+- 500 travaux : 500 soumis, 500 exécutés, 0 rejeté, 3 ticks saturés. Dernier passage : 0,001 ms.
+- Deux lots de 1024 : 2548 soumis et exécutés, 0 rejeté, 6 ticks saturés. File vide à la lecture.
+- Aucune exception Miyabi. Une erreur, connue : table Patchouli absente.
+- Tick serveur sur 766 échantillons : moyenne 14,1 ms, p95 7,7 ms, maximum 132,5 ms. Les pics de démarrage restent dans la moyenne et le maximum ; le p95 porte sur la fenêtre.
+- `Presence` : moyenne 0,001 ms, maximum 0,157 ms.
+
+**Conséquences.** La file et le budget sont posés et mesurés. G4 reste ouverte : échéances éprouvées, priorités réellement utilisées, persistance éventuelle, LOD, scénario S0 et budget réglable manquent.
+
 ---
 
-**Statut** : 52 décisions, 15 acceptées (DEC-31 à DEC-42, DEC-50 à DEC-52), 9 vérifiées en jeu (DEC-33, DEC-38, DEC-40, DEC-41, DEC-42, DEC-43, DEC-49, DEC-51, DEC-52).
+**Statut** : 55 décisions, 18 acceptées (DEC-31 à DEC-42, DEC-50 à DEC-55), 12 vérifiées en jeu (DEC-33, DEC-38, DEC-40, DEC-41, DEC-42, DEC-43, DEC-49, DEC-51, DEC-52, DEC-53, DEC-54, DEC-55).

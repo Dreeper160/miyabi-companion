@@ -2,6 +2,7 @@ package com.miyabi.companion.tools;
 
 import com.miyabi.companion.sim.BrainCounters;
 import com.miyabi.companion.sim.TickMeter;
+import com.miyabi.companion.sim.WorkScheduler;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -17,7 +18,8 @@ public final class StatsReport {
     private StatsReport() {
     }
 
-    public static List<String> lines(BrainCounters brain, TickMeter serverTick, TickMeter presence) {
+    public static List<String> lines(BrainCounters brain, TickMeter serverTick, TickMeter presence,
+                                     WorkScheduler scheduler) {
         List<String> lines = new ArrayList<>();
         lines.add("Miyabi stats");
         for (BrainCounters.Activity activity : BrainCounters.Activity.values()) {
@@ -33,6 +35,16 @@ public final class StatsReport {
                 + brain.totalViolations() + " violations");
         lines.add("  serveur   : " + tickLine(serverTick.summary()));
         lines.add("  presence  : " + tickLine(presence.summary()));
+        lines.add("  file      : " + scheduler.queue().size() + " reportes, "
+                + scheduler.queue().submitted() + " soumis, "
+                + scheduler.queue().rejected() + " rejetes, "
+                + scheduler.queue().expired() + " expires");
+        lines.add("  budget    : " + millis(scheduler.budgetNanos() / 1_000_000.0) + " ms, "
+                + scheduler.runTicks() + " ticks, "
+                + scheduler.executed() + " executes, "
+                + scheduler.failed() + " echecs, "
+                + scheduler.saturatedTicks() + " satures, dernier "
+                + millis(scheduler.lastRunNanos() / 1_000_000.0) + " ms");
         return lines;
     }
 
