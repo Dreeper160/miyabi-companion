@@ -6,7 +6,7 @@ import java.util.EnumMap;
 import java.util.Map;
 
 /**
- * M-05 — Valeurs des besoins (DEC-66).
+ * M-05 — Valeurs des besoins (DEC-66, DEC-71).
  *
  * <p>Chaque besoin reste entre 0 et 100. Le départ vaut entre 70 et 90, tiré du profil.
  * La décroissance dépend du temps écoulé, pas de la cadence de décision : un passage en LOD
@@ -50,6 +50,19 @@ public final class Needs {
         }
     }
 
+    /** Force une valeur, pour le diagnostic. */
+    public void set(Need need, double points) {
+        values.put(need, clamp(points));
+    }
+
+    /** Ajoute ce qu'une action satisfait, sans dépasser 100. */
+    public void satisfy(Need need, double points) {
+        if (points <= 0.0) {
+            return;
+        }
+        values.put(need, clamp(value(need) + points));
+    }
+
     /** Moyenne des cinq besoins, de 0 à 100. */
     public double mean() {
         double total = 0.0;
@@ -59,11 +72,25 @@ public final class Needs {
         return total / Need.values().length;
     }
 
-    public boolean isCritical(Need need, double threshold) {
-        return value(need) < threshold;
+    /** Vrai si le besoin est sous son seuil critique. */
+    public boolean isCritical(Need need) {
+        return value(need) < need.critical();
+    }
+
+    /** Vrai si le besoin est sous son seuil de gêne. */
+    public boolean isLow(Need need) {
+        return value(need) < need.low();
+    }
+
+    /** Copie des valeurs, pour la sauvegarde. */
+    public EnumMap<Need, Double> copy() {
+        return new EnumMap<>(values);
     }
 
     private static double clamp(double value) {
+        if (!Double.isFinite(value)) {
+            return 80.0;
+        }
         return Math.max(MIN, Math.min(MAX, value));
     }
 }

@@ -1,6 +1,6 @@
 # Décisions architecturales — Miyabi Companion Next Generation
 
-**Version** : 1.31 — 13 décembre 2026
+**Version** : 1.33 — 13 décembre 2026
 **Cible** : Minecraft 1.20.1, Forge, TLM 1.5.3, Monifactory.
 **Statut global** : toutes les décisions sont **proposées**. Aucune n'est acceptée. Les décisions marquées « bloquante » doivent être tranchées avant la phase indiquée.
 
@@ -1395,8 +1395,44 @@ Deux corrections de qualité suivent : l'UUID de profil est lu une fois par `Pre
 - La présence seule (deux compteurs) mesure jusqu'à 1,468 ms : ces dépassements restants sont des pauses du thread, pas du calcul Miyabi. Le budget compte le temps mural, donc il les inclut.
 - Le premier passage (0,504 ms de moyenne, max 32,709 ms) mêlait chargement du monde, JIT et pauses. Il ne représente pas un état stable.
 
-**Conséquences.** R5 est amorcée : besoins, traits, humeur et arbitrage fonctionnent et passent par la file. Restent les seuils, les préférences et aversions, l'engagement éprouvé sur 100 cycles, la trace complète et la persistance des besoins. La table `Minds` ne retire pas encore les esprits des profils disparus : un esprit par profil vu, borné par le nombre de profils. G5 n'est pas franchie.
+**Conséquences.** R5 est amorcée : besoins, traits, humeur et arbitrage fonctionnent et passent par la file. La table `Minds` ne retire pas encore les esprits des profils disparus : un esprit par profil vu, borné par le nombre de profils. G5 n'est pas franchie.
+
+### 8.34 R5 — seuils, goûts, mémoire et mesure — 13 décembre 2026
+
+| Champ | Contenu |
+|---|---|
+| Seuils | Un seuil critique et un seuil de gêne par besoin |
+| Maintien critique | 40 ticks avant qu'un autre besoin critique prenne la main |
+| Goûts | Une intention préférée (+10 %), une évitée (-10 %), tirées du profil |
+| Persistance | `miyabi_minds.dat`, cinq besoins par profil, écrit toutes les 600 ticks et à l'arrêt |
+| Trace | Anneau de 64 changements de focus, avec tick, score, raison et humeur |
+| Mesure | `/miyabi bench mind [épisodes]`, 100 cycles par défaut |
+
+**DEC-71 — Seuils par besoin et maintien critique.** Énergie 20/35, satiété 20/30, social 15/30, purpose 25/40, confort 15/30 (critique/gêne). Un besoin critique casse l'engagement, mais le focus garde 40 ticks avant qu'un autre besoin critique le remplace. Le scénario d'engagement a montré 3 épisodes de 1 tick sans ce maintien ; il n'en montre plus.
+
+**DEC-72 — Préférences et aversions.** Le profil tire une intention préférée et une évitée, distinctes. Le score vaut urgence × poids × goût. Les goûts ne changent pas les capacités et ne se perdent pas au redémarrage, car ils viennent du profil.
+
+**DEC-73 — Persistance des besoins.** Un `SavedData` séparé, `miyabi_minds`, garde cinq besoins par profil. Écriture toutes les 600 ticks et à l'arrêt. La fusion conserve les profils non chargés ; un instantané vide n'écrit rien, donc le tick 0 ne vide plus le fichier. Au chargement, les besoins reprennent leur valeur et le temps de jeu repart de zéro : aucun besoin ne décroît pendant que le serveur est arrêté. Un tag illisible est ignoré.
+
+**Correction de persistance, 13 décembre 2026.** L'écriture remplaçait tout l'ensemble : un profil non chargé perdait ses besoins, et l'écriture du tick 0 vidait le fichier avant le premier tick de maid. `MiyabiMindsData.merge` fusionne désormais l'instantané avec l'état déjà sauvegardé et ignore un instantané vide. Trois tests couvrent le cas : `mergeKeepsUnloadedProfiles`, `mergeUpdatesOneProfileWithoutTouchingOthers`, `anEmptySnapshotWritesNothing`.
+
+**DEC-74 — Trace complète.** Anneau de 64 entrées, une par changement de focus. Chaque entrée porte le tick, l'intention d'origine, la nouvelle, le score, la raison et l'humeur. Le diagnostic affiche les trois dernières et le nombre total de changements. La trace n'est pas sauvegardée.
+
+**DEC-75 — Mesure de l'engagement.** `mind/EngagementScenario` simule un esprit neutre, cinq besoins à 80, une satisfaction de 0,02 point par tick sur le focus et une remise à 80 sous 5. Un épisode va d'un changement de focus au suivant. `/miyabi bench mind [épisodes]` rend le nombre d'épisodes, la durée moyenne, minimum et maximum, les épisodes sous 20 ticks et les ruptures sous seuil. C'est la préparation de G5, pas sa preuve.
+
+**Vérifié [V-X].** `BUILD SUCCESSFUL`, 131 tests, 0 échec, `checkMiyabiBoundaries : OK`.
+
+**Vérifié en jeu, 13 décembre 2026, E0.** Profil `5d2442f1`.
+
+- Besoins affichés avec leur seuil : énergie 80,3 (20), satiété 85,5 (20), social 84,8 (15), purpose 73,9 (25), confort 85,4 (15).
+- Goûts : préfère « se reposer », évite « parler ». Score du focus « travailler » 0,294, avec purpose 0,26 × 1,13.
+- Trace : 2 changements après avoir forcé la satiété à 10. `t=26 depart -> WORK`, puis `t=127 WORK -> EAT (0,812, satiete 0,90 x 0,90, humeur 29)`. Focus « manger ».
+- Arrêt avec satiété 9,5. Redémarrage : satiété 8,2, focus « manger », trace repartie à un départ. La valeur vient de la sauvegarde, pas du tirage initial (85,5).
+- Engagement sur 100 cycles : moyenne 211 ticks, minimum 40, maximum 379, 0 épisode sous 20 ticks, 0 rupture sous seuil, 21 135 ticks simulés. Avant le maintien critique : minimum 1 tick, 3 épisodes courts.
+- Aucune exception Miyabi.
+
+**Limites.** La trace et les goûts ne sont pas sauvegardés ; seuls les besoins le sont. Le scénario d'engagement utilise des traits neutres et aucun monde : il éprouve l'arbitre, pas les actions de R6. G5 n'est pas franchie.
 
 ---
 
-**Statut** : 70 décisions, 33 acceptées (DEC-31 à DEC-42, DEC-50 à DEC-70), 27 vérifiées en jeu (DEC-33, DEC-38, DEC-40, DEC-41, DEC-42, DEC-43, DEC-49, DEC-51, DEC-52, DEC-53, DEC-54, DEC-55, DEC-56, DEC-57, DEC-58, DEC-59, DEC-60, DEC-61, DEC-62, DEC-63, DEC-64, DEC-65, DEC-66, DEC-67, DEC-68, DEC-69, DEC-70).
+**Statut** : 75 décisions, 38 acceptées (DEC-31 à DEC-42, DEC-50 à DEC-75), 32 vérifiées en jeu (DEC-33, DEC-38, DEC-40, DEC-41, DEC-42, DEC-43, DEC-49, DEC-51, DEC-52, DEC-53, DEC-54, DEC-55, DEC-56, DEC-57, DEC-58, DEC-59, DEC-60, DEC-61, DEC-62, DEC-63, DEC-64, DEC-65, DEC-66, DEC-67, DEC-68, DEC-69, DEC-70, DEC-71, DEC-72, DEC-73, DEC-74, DEC-75).

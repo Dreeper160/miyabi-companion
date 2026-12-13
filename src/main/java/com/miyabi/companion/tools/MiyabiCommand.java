@@ -5,7 +5,9 @@ import com.miyabi.companion.bootstrap.MaidGuis;
 import com.miyabi.companion.bootstrap.MaidProfiles;
 import com.miyabi.companion.bootstrap.MaidTasks;
 import com.miyabi.companion.mind.CompanionMind;
+import com.miyabi.companion.mind.EngagementScenario;
 import com.miyabi.companion.mind.Minds;
+import com.miyabi.companion.mind.Need;
 import com.miyabi.companion.profile.CompanionProfile;
 import com.miyabi.companion.sim.Lod;
 import com.miyabi.companion.sim.Metrics;
@@ -37,8 +39,10 @@ import java.util.UUID;
  * les tâches enregistrées. {@code /miyabi stats} lit les compteurs du cerveau, les temps de
  * tick et la file. {@code /miyabi work <n>} remplit la file pour l'essai. {@code /miyabi lod
  * <mode>} force le niveau de détail. {@code /miyabi budget [ms]} règle le budget.
- * {@code /miyabi bench s0 [ticks]} lance le scénario S0. {@code /miyabi mind <cible>} lit
- * les besoins, l'humeur et la décision. Permission 2.
+ * {@code /miyabi bench s0 [ticks]} lance le scénario S0. {@code /miyabi bench mind} mesure
+ * l'engagement sur 100 cycles. {@code /miyabi mind <cible>} lit les besoins, les goûts, la
+ * trace et la décision ; {@code /miyabi mind <cible> set <besoin> <valeur>} force un besoin
+ * pour le diagnostic. Permission 2.
  */
 @Mod.EventBusSubscriber(modid = Miyabi.MOD_ID)
 public final class MiyabiCommand {
@@ -56,7 +60,12 @@ public final class MiyabiCommand {
                                         .executes(MiyabiCommand::profile)))
                         .then(Commands.literal("mind")
                                 .then(Commands.argument("target", EntityArgument.entity())
-                                        .executes(MiyabiCommand::mind)))
+                                        .executes(MiyabiCommand::mind)
+                                        .then(Commands.literal("set")
+                                                .then(Commands.argument("need", StringArgumentType.word())
+                                                        .then(Commands.argument("value",
+                                                                        IntegerArgumentType.integer(0, 100))
+                                                                .executes(MiyabiCommand::setNeed))))))
                         .then(Commands.literal("tasks")
                                 .executes(MiyabiCommand::tasks))
                         .then(Commands.literal("task")
@@ -82,6 +91,13 @@ public final class MiyabiCommand {
                                 .then(Commands.argument("ms", IntegerArgumentType.integer(0, 50))
                                         .executes(MiyabiCommand::setBudget)))
                         .then(Commands.literal("bench")
+                                .then(Commands.literal("mind")
+                                        .executes(context -> benchMind(context,
+                                                EngagementScenario.DEFAULT_EPISODES))
+                                        .then(Commands.argument("episodes",
+                                                        IntegerArgumentType.integer(1, 10_000))
+                                                .executes(context -> benchMind(context,
+                                                        IntegerArgumentType.getInteger(context, "episodes")))))
                                 .then(Commands.literal("s0")
                                         .executes(context -> benchS0(context, ScenarioS0.DEFAULT_TICKS))
                                         .then(Commands.argument("ticks",
@@ -153,22 +169,55 @@ public final class MiyabiCommand {
     }
 
     private static int mind(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        Entity target = EntityArgument.getEntity(context, "target");
-        Optional<MaidProfiles.MaidProfileView> view = MaidProfiles.view(target);
-        Optional<UUID> profileId = view.flatMap(value -> value.profile().map(CompanionProfile::profileId));
-        if (profileId.isEmpty()) {
-            context.getSource().sendFailure(Component.literal("Profil absent : aucun esprit."));
-            return 0;
-        }
-        Optional<CompanionMind> mind = Minds.find(profileId.get());
+        Optional<CompanionMind> mind = mindOf(context);
         if (mind.isEmpty()) {
-            context.getSource().sendFailure(Component.literal(
-                    "Esprit pas encore evalue : attends un tick de la tache."));
             return 0;
         }
         MindReport.lines(mind.get())
                 .forEach(line -> context.getSource().sendSuccess(() -> Component.literal(line), false));
         return 1;
+    }
+
+    private static int setNeed(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        Optional<CompanionMind> mind = mindOf(context);
+        if (mind.isEmpty()) {
+            return 0;
+        }
+        String raw = StringArgumentType.getString(context, "need");
+        Need need = null;
+        for (Need candidate : Need.values()) {
+            if (candidate.label().equalsIgnoreCase(raw) || candidate.name().equalsIgnoreCase(raw)) {
+                need = candidate;
+                break;
+            }
+        }
+        if (need == null) {
+            context.getSource().sendFailure(Component.literal("Besoin inconnu : " + raw));
+            return 0;
+        }
+        int value = IntegerArgumentType.getInteger(context, "value");
+        Need chosen = need;
+        mind.get().needs().set(chosen, value);
+        context.getSource().sendSuccess(() -> Component.literal(
+                "Miyabi mind : " + chosen.label() + " = " + value), false);
+        return 1;
+    }
+
+    private static Optional<CompanionMind> mindOf(CommandContext<CommandSourceStack> context)
+            throws CommandSyntaxException {
+        Entity target = EntityArgument.getEntity(context, "target");
+        Optional<MaidProfiles.MaidProfileView> view = MaidProfiles.view(target);
+        Optional<UUID> profileId = view.flatMap(value -> value.profile().map(CompanionProfile::profileId));
+        if (profileId.isEmpty()) {
+            context.getSource().sendFailure(Component.literal("Profil absent : aucun esprit."));
+            return Optional.empty();
+        }
+        Optional<CompanionMind> mind = Minds.find(profileId.get());
+        if (mind.isEmpty()) {
+            context.getSource().sendFailure(Component.literal(
+                    "Esprit pas encore evalue : attends un tick de la tache."));
+        }
+        return mind;
     }
 
     private static int tasks(CommandContext<CommandSourceStack> context) {
@@ -217,6 +266,12 @@ public final class MiyabiCommand {
         int ms = IntegerArgumentType.getInteger(context, "ms");
         Metrics.SCHEDULER.setBudgetNanos(ms * 1_000_000L);
         context.getSource().sendSuccess(() -> Component.literal("Miyabi budget : " + ms + " ms"), false);
+        return 1;
+    }
+
+    private static int benchMind(CommandContext<CommandSourceStack> context, int episodes) {
+        EngagementReport.lines(EngagementScenario.run(episodes))
+                .forEach(line -> context.getSource().sendSuccess(() -> Component.literal(line), false));
         return 1;
     }
 

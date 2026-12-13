@@ -39,6 +39,16 @@ class UtilityArbiterTest {
     }
 
     @Test
+    void aCriticalFocusHoldsForFortyTicks() {
+        UtilityArbiter arbiter = new UtilityArbiter();
+        arbiter.decide(needs(10.0, 80.0), NEUTRAL, 0);
+
+        Decision decision = arbiter.decide(needs(80.0, 5.0), NEUTRAL, 20);
+
+        assertEquals("critique", decision.reason());
+    }
+
+    @Test
     void aCriticalNeedOutsideTheFocusBreaksTheEngagement() {
         UtilityArbiter arbiter = new UtilityArbiter();
         arbiter.decide(needs(10.0, 80.0), NEUTRAL, 0);

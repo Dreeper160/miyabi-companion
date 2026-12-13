@@ -39,6 +39,17 @@ class NeedsTest {
     }
 
     @Test
+    void setReplacesAndClamps() {
+        Needs needs = new Needs(Map.of());
+
+        needs.set(Need.SATIETY, 10.0);
+        needs.set(Need.SOCIAL, 200.0);
+
+        assertEquals(10.0, needs.value(Need.SATIETY), 0.0001);
+        assertEquals(100.0, needs.value(Need.SOCIAL), 0.0001);
+    }
+
+    @Test
     void aProfileStartsBetweenSeventyAndNinety() {
         for (int i = 0; i < 20; i++) {
             Needs needs = Needs.initial(new com.miyabi.companion.sim.ProfileRandom(

@@ -45,6 +45,24 @@ class CompanionMindTest {
     }
 
     @Test
+    void aSavedStateRestoresTheNeeds() {
+        CompanionMind mind = new CompanionMind(PROFILE, 1_000,
+                new MindState(10.0, 20.0, 30.0, 40.0, 50.0));
+
+        assertEquals(10.0, mind.needs().value(Need.ENERGY), 0.0001);
+        assertEquals(50.0, mind.needs().value(Need.COMFORT), 0.0001);
+        assertEquals(1_000, mind.lastTick());
+    }
+
+    @Test
+    void theTraceStartsWithTheFirstFocus() {
+        CompanionMind mind = new CompanionMind(PROFILE, 0);
+
+        assertEquals(1, mind.trace().changes());
+        assertEquals(mind.decision().intent(), mind.trace().recent(1).get(0).to());
+    }
+
+    @Test
     void traitsComeFromTheProfile() {
         CompanionMind first = new CompanionMind(PROFILE, 0);
         CompanionMind second = new CompanionMind(PROFILE, 500);
