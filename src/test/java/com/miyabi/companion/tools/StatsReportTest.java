@@ -40,6 +40,8 @@ class StatsReportTest {
                 "  presence  : 1 echantillons, moyenne 0.004 ms, p95 0.004 ms, max 0.004 ms",
                 "  file      : 0 reportes, 0 soumis, 0 rejetes, 0 expires",
                 "  budget    : 1.000 ms, 0 ticks, 0 executes, 0 echecs, 0 satures, dernier 0.000 ms",
+                "  travaux   : 0 chronometres, moyenne 0.000 ms, max 0.000 ms",
+                "  histo     : <10us 0, <100us 0, <1ms 0, >=1ms 0",
                 "  lod       : plein 0 vus / 0 travaux, reduit 0 vus / 0 travaux, dormant 0 vus / 0 travaux",
                 "  lod temps : plein 0.000 ms, reduit 0.000 ms, dormant 0.000 ms"),
                 lines);

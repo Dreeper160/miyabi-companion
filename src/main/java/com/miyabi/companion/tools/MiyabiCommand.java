@@ -158,9 +158,10 @@ public final class MiyabiCommand {
 
     private static int enqueueWork(CommandContext<CommandSourceStack> context) {
         int count = IntegerArgumentType.getInteger(context, "count");
+        int tick = context.getSource().getServer().getTickCount();
         int accepted = 0;
         for (int i = 0; i < count; i++) {
-            if (Metrics.SCHEDULER.queue().offer(0, 0, () -> {
+            if (Metrics.SCHEDULER.submit(0, 0, tick, () -> {
             })) {
                 accepted++;
             }
@@ -193,8 +194,7 @@ public final class MiyabiCommand {
     }
 
     private static int benchS0(CommandContext<CommandSourceStack> context, int ticks) {
-        int safeTicks = Math.min(ticks, 100_000);
-        ScenarioS0.Result result = ScenarioS0.run(safeTicks, Metrics.SCHEDULER.budgetNanos());
+        ScenarioS0.Result result = ScenarioS0.run(ticks, Metrics.SCHEDULER.budgetNanos());
         ScenarioReport.lines(result, Metrics.SCHEDULER.budgetNanos())
                 .forEach(line -> context.getSource().sendSuccess(() -> Component.literal(line), false));
         return 1;

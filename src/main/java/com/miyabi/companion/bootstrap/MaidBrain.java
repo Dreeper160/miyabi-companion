@@ -88,10 +88,26 @@ public final class MaidBrain implements IExtraMaidBrain {
 
         @Override
         protected void start(ServerLevel level, EntityMaid maid, long gameTime) {
-            long begin = System.nanoTime();
-            Metrics.BRAIN.started(activity, maid.getTask() == MiyabiTask.INSTANCE);
-            Metrics.LOD.ran(lod, System.nanoTime() - begin);
-            Metrics.PRESENCE.record(System.nanoTime() - begin);
+            boolean matches = maid.getTask() == MiyabiTask.INSTANCE;
+            Metrics.BRAIN.started(activity, matches);
+            if (!matches) {
+                return;
+            }
+            Lod mode = lod;
+            long now = level.getServer().getTickCount();
+            Metrics.SCHEDULER.submit(priorityFor(mode), now + 20L, now, () -> {
+                long begin = System.nanoTime();
+                Metrics.LOD.ran(mode, System.nanoTime() - begin);
+                Metrics.PRESENCE.record(System.nanoTime() - begin);
+            });
+        }
+
+        private static int priorityFor(Lod mode) {
+            return switch (mode) {
+                case FULL -> 10;
+                case REDUCED -> 5;
+                case DORMANT -> 1;
+            };
         }
 
         @Override

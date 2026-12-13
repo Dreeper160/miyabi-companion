@@ -3,6 +3,8 @@ package com.miyabi.companion.tools;
 import com.miyabi.companion.Miyabi;
 import com.miyabi.companion.sim.Metrics;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.server.ServerStartedEvent;
+import net.minecraftforge.event.server.ServerStoppingEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -18,6 +20,18 @@ public final class MiyabiTick {
     private static long startNanos;
 
     private MiyabiTick() {
+    }
+
+    @SubscribeEvent
+    public static void onServerStarted(ServerStartedEvent event) {
+        Metrics.reset();
+        Metrics.SCHEDULER.bind(Thread.currentThread());
+    }
+
+    @SubscribeEvent
+    public static void onServerStopping(ServerStoppingEvent event) {
+        Metrics.SCHEDULER.reset();
+        Metrics.SCHEDULER.unbind();
     }
 
     @SubscribeEvent

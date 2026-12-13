@@ -212,9 +212,9 @@ Marqueurs : **[V-C]** vérifié code, **[V-X]** vérifié compilation/exécution
 
 | Critère | Preuve |
 |---|---|
-| Aucun travail perdu après report | test |
+| Aucun travail perdu après report | test — report puis exécution au tick suivant, DEC-61 |
 | Budget respecté sur 10 000 ticks | VAL-004 — S0, 0 dépassement, 11 travaux reportés |
-| Aucune décision hors thread serveur | assertion |
+| Aucune décision hors thread serveur | soumission et exécution refusent un autre thread, DEC-62 |
 | LOD réduit mesurable | rapport — tranche 4.3, réduit 11 fois moins de temps |
 | Scénario S0 reproductible | VAL-005 — deux passages identiques |
 
@@ -225,6 +225,8 @@ Marqueurs : **[V-C]** vérifié code, **[V-X]** vérifié compilation/exécution
 *Tranche 4.3 — LOD — 13 décembre 2026 [V-X].* `sim/Lod` définit plein, réduit et dormant par la distance au joueur le plus proche (32 et 128 blocs). La cadence est de 1, 8 et 200 ticks, décalée par identifiant de maid. `/miyabi lod <mode>` force un niveau pour l'essai ; `auto` rend la main à la distance. `sim/LodCounters` mesure vus, travaux et temps par mode. Sur E0, fenêtres de 10 s : plein 220 travaux et 0,903 ms ; réduit 31 travaux et 0,079 ms après chauffe ; dormant 1 travail en 5 s. Le réduit coûte 11 fois moins de temps et 7 fois moins de travaux. 68 tests, 0 échec, frontières OK.
 
 *Tranche 4.4 — budget réglable et S0 — 13 décembre 2026 [V-X].* `/miyabi budget <ms>` règle le budget de 0 à 50 ms, en mémoire. `sim/ScenarioS0` simule 10 000 ticks hors horloge réelle : 1 travail de 0,1 ms par tick, rafale de 20 tous les 20 ticks, tick de 50 ms. `/miyabi bench s0 [ticks]` affiche le rapport. Sur E0 à 1 ms : 20 000 soumis, 19 989 exécutés, 11 en file, 0 rejeté, 0 dépassement, 999 ticks saturés. Deux passages identiques. À 2 ms : 19 999 exécutés, 500 saturés. À 0 ms sur 1 000 ticks : 0 exécuté, file maximale 2 000. 74 tests, 0 échec, frontières OK.
+
+*Tranche 4.5 — file réelle et configuration — 13 décembre 2026 [V-X].* `Presence` soumet maintenant son travail à la file, priorité 10, 5 ou 1 selon le LOD et échéance de 20 ticks. La file vieillit les travaux d'un point par 20 ticks. La soumission et l'exécution refusent un autre thread. Chaque travail est chronométré et rangé dans quatre tranches. Le budget vit dans `config/miyabi-common.toml` (`budgetMs`, 0 à 50). `sim/ProfileRandom` donne un aléa déterministe par profil. Sur E0 : plein 8 s, 171 travaux soumis et exécutés, moyenne 0,012 ms ; budget 0, 297 travaux en attente ; retour à 1 ms, 341 expirés et 86 exécutés. 87 tests, 0 échec, frontières OK. Revue à œil neuf : garde de thread rendue intrinsèque et volatile, file vidée à l'arrêt du serveur, configuration déplacée dans `bootstrap`, test de famine daté, test de capacité pleine.
 
 ---
 

@@ -47,6 +47,12 @@ public final class StatsReport {
                 + scheduler.failed() + " echecs, "
                 + scheduler.saturatedTicks() + " satures, dernier "
                 + millis(scheduler.lastRunNanos() / 1_000_000.0) + " ms");
+        long[] buckets = scheduler.buckets();
+        lines.add("  travaux   : " + scheduler.jobCount() + " chronometres, moyenne "
+                + millis(scheduler.jobMeanNanos() / 1_000_000.0) + " ms, max "
+                + millis(scheduler.jobMaxNanos() / 1_000_000.0) + " ms");
+        lines.add("  histo     : <10us " + buckets[0] + ", <100us " + buckets[1]
+                + ", <1ms " + buckets[2] + ", >=1ms " + buckets[3]);
         lines.add("  lod       : " + lodLine(lod, Lod.FULL) + ", "
                 + lodLine(lod, Lod.REDUCED) + ", " + lodLine(lod, Lod.DORMANT));
         lines.add("  lod temps : " + lodTime(lod, Lod.FULL) + ", "

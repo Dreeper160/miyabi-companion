@@ -1,32 +1,35 @@
 package com.miyabi.companion.sim;
 
-import java.util.PriorityQueue;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
 
 /**
- * M-04 — File de travaux bornée (DEC-53).
+ * M-04 — File de travaux bornée (DEC-53, DEC-61).
  *
- * <p>Une priorité plus grande passe avant. À priorité égale, l'ordre d'arrivée décide. Une
- * échéance positive exprime un tick : un travail dont l'échéance est passée est jeté au
- * prélèvement et compté. Une file pleine refuse le travail et le compte.</p>
+ * <p>Une priorité plus grande passe avant. À priorité égale, l'ordre d'arrivée décide. Un
+ * travail qui attend gagne un point de priorité toutes les 20 ticks, jusqu'à 10 points :
+ * un travail ancien finit donc par passer. Une échéance positive exprime un tick : un travail
+ * dont l'échéance est passée est jeté au prélèvement et compté. Une file pleine refuse le
+ * travail et le compte.</p>
  *
  * <p>Aucune dépendance Minecraft : la file se teste seule.</p>
  */
 public final class WorkQueue {
 
     /** Travail à exécuter. */
-    public record WorkItem(long id, int priority, long deadlineTick, Runnable action) {
+    public record WorkItem(long id, int priority, long deadlineTick, long enqueuedTick,
+                           Runnable action) {
     }
 
-    private record Entry(WorkItem item, long sequence) implements Comparable<Entry> {
-        @Override
-        public int compareTo(Entry other) {
-            int byPriority = Integer.compare(other.item.priority(), item.priority());
-            return byPriority != 0 ? byPriority : Long.compare(sequence, other.sequence());
-        }
+    private record Entry(WorkItem item, long sequence) {
     }
+
+    private static final long AGING_STEP_TICKS = 20L;
+    private static final int AGING_CAP = 10;
 
     private final int capacity;
-    private final PriorityQueue<Entry> entries = new PriorityQueue<>();
+    private final List<Entry> entries = new ArrayList<>();
     private long sequence;
     private long nextId;
     private long submitted;
@@ -38,12 +41,12 @@ public final class WorkQueue {
     }
 
     /** Ajoute un travail. Rend faux si la file est pleine. */
-    public boolean offer(int priority, long deadlineTick, Runnable action) {
+    public boolean offer(int priority, long deadlineTick, long currentTick, Runnable action) {
         if (entries.size() >= capacity) {
             rejected++;
             return false;
         }
-        WorkItem item = new WorkItem(nextId++, priority, deadlineTick, action);
+        WorkItem item = new WorkItem(nextId++, priority, deadlineTick, currentTick, action);
         entries.add(new Entry(item, sequence++));
         submitted++;
         return true;
@@ -51,18 +54,46 @@ public final class WorkQueue {
 
     /** Retire le prochain travail, en jetant les échéances passées. */
     public WorkItem poll(long currentTick) {
-        while (true) {
-            Entry entry = entries.poll();
-            if (entry == null) {
-                return null;
-            }
-            WorkItem item = entry.item();
-            if (item.deadlineTick() > 0 && currentTick > item.deadlineTick()) {
-                expired++;
-                continue;
-            }
-            return item;
+        dropExpired(currentTick);
+        if (entries.isEmpty()) {
+            return null;
         }
+        int bestIndex = 0;
+        for (int i = 1; i < entries.size(); i++) {
+            if (comesFirst(entries.get(i), entries.get(bestIndex), currentTick)) {
+                bestIndex = i;
+            }
+        }
+        Entry best = entries.get(bestIndex);
+        entries.set(bestIndex, entries.get(entries.size() - 1));
+        entries.remove(entries.size() - 1);
+        return best.item();
+    }
+
+    private void dropExpired(long currentTick) {
+        Iterator<Entry> iterator = entries.iterator();
+        while (iterator.hasNext()) {
+            WorkItem item = iterator.next().item();
+            if (item.deadlineTick() > 0 && currentTick > item.deadlineTick()) {
+                iterator.remove();
+                expired++;
+            }
+        }
+    }
+
+    private static boolean comesFirst(Entry left, Entry right, long currentTick) {
+        int leftPriority = effectivePriority(left.item(), currentTick);
+        int rightPriority = effectivePriority(right.item(), currentTick);
+        if (leftPriority != rightPriority) {
+            return leftPriority > rightPriority;
+        }
+        return left.sequence() < right.sequence();
+    }
+
+    private static int effectivePriority(WorkItem item, long currentTick) {
+        long waited = Math.max(0L, currentTick - item.enqueuedTick());
+        long bonus = Math.min(AGING_CAP, waited / AGING_STEP_TICKS);
+        return item.priority() + (int) bonus;
     }
 
     public int size() {

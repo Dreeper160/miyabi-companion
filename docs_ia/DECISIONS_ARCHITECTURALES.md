@@ -1,6 +1,6 @@
 # Décisions architecturales — Miyabi Companion Next Generation
 
-**Version** : 1.28 — 13 décembre 2026
+**Version** : 1.29 — 13 décembre 2026
 **Cible** : Minecraft 1.20.1, Forge, TLM 1.5.3, Monifactory.
 **Statut global** : toutes les décisions sont **proposées**. Aucune n'est acceptée. Les décisions marquées « bloquante » doivent être tranchées avant la phase indiquée.
 
@@ -1288,10 +1288,49 @@ La première fenêtre réduite valait 0,428 ms à cause d'un seul passage à 0,4
 - Budget 0 ms sur 1 000 ticks : 0 exécuté, file maximale 2 000, 0 rejeté, 1 000 ticks saturés.
 - Aucune exception Miyabi. Budget remis à 1 ms.
 
+**Réessayé après la réécriture de la file (DEC-61).** Mêmes chiffres à budget 1 ms : 20 000 soumis, 19 989 exécutés, 11 en file, 999 ticks saturés, 0 dépassement ; deux passages identiques. Rien à corriger.
+
 **Lecture.** Le budget est tenu : aucun passage ne dépasse 1 ms et aucun travail n'est perdu. Les 11 travaux restants viennent de la rafale du dernier tick ; ils sont comptés, pas oubliés. Un budget nul ne perd rien tant que la file n'est pas pleine : le travail attend.
 
 **Conséquences.** VAL-004 et VAL-005 sont remplis au niveau du banc. G4 reste ouverte : priorités réellement utilisées, échéances éprouvées, persistance éventuelle et S0 monde à faire.
 
+### 8.31 R4 — file réelle, priorité et configuration — 13 décembre 2026
+
+| Champ | Contenu |
+|---|---|
+| File | vieillissement de 1 point par 20 ticks, plafond 10 ; soumission datée |
+| Travail réel | `Presence` soumet un travail par démarrage, priorité 10, 5 ou 1 selon le LOD, échéance 20 ticks |
+| Mesure | chronométrage par travail, quatre tranches |
+| Budget | `config/miyabi-common.toml`, `budgetMs` de 0 à 50, défaut 1 |
+| Aléa | `sim/ProfileRandom`, SplitMix64, graine tirée du profil et d'un sel |
+
+**DEC-61 — Vieillissement.** Un travail qui attend gagne un point de priorité toutes les 20 ticks, jusqu'à 10 points. À priorité égale, l'ordre d'arrivée décide. Un travail ancien finit donc par passer devant un travail neuf de forte priorité. La file garde 1024 places et la même politique d'échéance.
+
+**DEC-62 — Travail de présence par la file.** `Presence` ne fait plus ses compteurs en direct : il soumet un travail au planificateur, priorité 10, 5 ou 1 selon le LOD, échéance 20 ticks. Le compteur de cerveau reste dans le tick du comportement ; les compteurs LOD et la mesure de présence viennent du travail exécuté. Ce travail reste un jalon mince : deux incréments. `lod temps` mesure ce jalon, pas un coût de jeu. La soumission et l'exécution refusent un autre thread quand la file est liée ; la liaison est volatile et tombe à l'arrêt du serveur, qui vide aussi la file.
+
+**DEC-63 — Chronométrage par travail.** Le planificateur mesure chaque travail avec son horloge, garde la moyenne, le maximum et quatre tranches : moins de 10 µs, moins de 100 µs, moins de 1 ms, au-delà. `/miyabi stats` affiche tout.
+
+**DEC-64 — Budget en configuration.** `budgetMs` vit dans `config/miyabi-common.toml`, de 0 à 50, défaut 1. Il est appliqué au chargement et au rechargement de la configuration. `/miyabi budget` reste un réglage de session pour les essais.
+
+**DEC-65 — Aléa déterministe par profil.** `ProfileRandom` est une suite SplitMix64 dont la graine vient de l'identifiant du profil et d'un sel. Même profil, même sel, même suite, sur toute machine. R5 s'en servira pour reproduire une décision.
+
+**Vérifié [V-X].** `BUILD SUCCESSFUL in 1m 8s`, 87 tests, 0 échec, `checkMiyabiBoundaries : OK`.
+
+**Vérifié en jeu, 13 décembre 2026, E0.**
+
+- `config/miyabi-common.toml` créé avec `budgetMs = 1` ; `/miyabi budget` lit 1 au démarrage.
+- Plein, 8 s : 171 soumis, 171 exécutés, 0 rejeté, 0 expiré. Moyenne 0,012 ms par travail, maximum 0,079 ms. Tranches : 71 sous 10 µs, 100 sous 100 µs.
+- Budget 0, 8 s : 297 travaux en file, 0 exécuté, 297 ticks saturés. Aucune expiration, car sans budget la file n'est pas lue.
+- Retour à 1 ms : 341 expirés, 86 exécutés, file vide, 0 rejeté. L'échéance de 20 ticks fonctionne.
+- Un travail a mesuré 14,9 ms : c'est une pause du thread, pas le coût du travail (deux incréments atomiques). L'histogramme le compte au-delà de 1 ms.
+- Aucune exception Miyabi.
+
+**Bug corrigé pendant l'essai.** La première version datait l'échéance avec le temps de niveau et la comparait au compteur de ticks du serveur. Les deux valeurs n'ont pas la même origine : aucun travail n'expirait. Les deux viennent maintenant de `MinecraftServer.getTickCount()`.
+
+**Revue à œil neuf, corrections.** Configuration déplacée dans `bootstrap`, faute de paquet hors convention. `boundThread` est volatile et vérifié aussi à l'exécution. La file et les compteurs sont vidés à l'arrêt du serveur : plus de travaux d'un monde à l'autre. Le prélèvement ne parcourt plus la liste deux fois. Les références DEC sont corrigées. Le test de famine vérifie le tick de passage (200) ; un test remplit les 1024 places et les vide sans perte.
+
+**Conséquences.** Les critères « aucun travail perdu après report » et « aucune décision hors thread » ont maintenant un test et un usage réel. G4 reste ouverte pour le S0 monde et la décision de persistance.
+
 ---
 
-**Statut** : 60 décisions, 23 acceptées (DEC-31 à DEC-42, DEC-50 à DEC-60), 17 vérifiées en jeu (DEC-33, DEC-38, DEC-40, DEC-41, DEC-42, DEC-43, DEC-49, DEC-51, DEC-52, DEC-53, DEC-54, DEC-55, DEC-56, DEC-57, DEC-58, DEC-59, DEC-60).
+**Statut** : 65 décisions, 28 acceptées (DEC-31 à DEC-42, DEC-50 à DEC-65), 22 vérifiées en jeu (DEC-33, DEC-38, DEC-40, DEC-41, DEC-42, DEC-43, DEC-49, DEC-51, DEC-52, DEC-53, DEC-54, DEC-55, DEC-56, DEC-57, DEC-58, DEC-59, DEC-60, DEC-61, DEC-62, DEC-63, DEC-64, DEC-65).

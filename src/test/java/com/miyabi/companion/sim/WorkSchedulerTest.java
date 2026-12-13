@@ -28,7 +28,7 @@ class WorkSchedulerTest {
         FakeClock clock = new FakeClock();
         WorkScheduler scheduler = new WorkScheduler(new WorkQueue(8), clock);
         for (int i = 0; i < 5; i++) {
-            scheduler.queue().offer(0, 0, () -> clock.add(400_000L));
+            scheduler.queue().offer(0, 0, 1, () -> clock.add(400_000L));
         }
 
         WorkScheduler.RunReport report = scheduler.run(1, true);
@@ -41,10 +41,24 @@ class WorkSchedulerTest {
     }
 
     @Test
+    void aDeferredWorkRunsOnTheNextTick() {
+        FakeClock clock = new FakeClock();
+        WorkScheduler scheduler = new WorkScheduler(new WorkQueue(8), clock, 400_000L);
+        for (int i = 0; i < 2; i++) {
+            scheduler.queue().offer(0, 0, 1, () -> clock.add(400_000L));
+        }
+
+        assertEquals(1, scheduler.run(1, true).executed());
+        assertEquals(1, scheduler.queue().size());
+        assertEquals(1, scheduler.run(2, true).executed());
+        assertEquals(0, scheduler.queue().size());
+    }
+
+    @Test
     void anExpiredWorkIsDropped() {
         FakeClock clock = new FakeClock();
         WorkScheduler scheduler = new WorkScheduler(new WorkQueue(8), clock);
-        scheduler.queue().offer(0, 1, () -> clock.add(400_000L));
+        scheduler.queue().offer(0, 1, 0, () -> clock.add(400_000L));
 
         WorkScheduler.RunReport report = scheduler.run(5, true);
 
@@ -56,10 +70,10 @@ class WorkSchedulerTest {
     void aFailingWorkIsCountedAndTheTickContinues() {
         FakeClock clock = new FakeClock();
         WorkScheduler scheduler = new WorkScheduler(new WorkQueue(8), clock);
-        scheduler.queue().offer(1, 0, () -> {
+        scheduler.queue().offer(1, 0, 1, () -> {
             throw new IllegalStateException("boum");
         });
-        scheduler.queue().offer(0, 0, () -> clock.add(400_000L));
+        scheduler.queue().offer(0, 0, 1, () -> clock.add(400_000L));
 
         WorkScheduler.RunReport report = scheduler.run(1, true);
 
@@ -69,11 +83,76 @@ class WorkSchedulerTest {
     }
 
     @Test
+    void anOldLowPriorityWorkIsNotStarved() {
+        FakeClock clock = new FakeClock();
+        WorkScheduler scheduler = new WorkScheduler(new WorkQueue(64), clock, 100_000L);
+        boolean[] lowRan = {false};
+        int[] lowTick = {-1};
+        scheduler.queue().offer(1, 0, 0, () -> {
+            lowRan[0] = true;
+            clock.add(100_000L);
+        });
+        for (int tick = 1; tick <= 250; tick++) {
+            scheduler.queue().offer(10, 0, tick, () -> clock.add(100_000L));
+            scheduler.run(tick, true);
+            if (lowRan[0] && lowTick[0] < 0) {
+                lowTick[0] = tick;
+            }
+        }
+
+        assertEquals(180, lowTick[0]);
+    }
+
+    @Test
+    void runRefusesABoundForeignThread() {
+        WorkScheduler scheduler = new WorkScheduler(new WorkQueue(8), new FakeClock());
+        scheduler.bind(new Thread());
+
+        assertThrows(IllegalStateException.class, () -> scheduler.run(1, true));
+    }
+
+    @Test
+    void workRefusesAnotherThread() {
+        WorkScheduler scheduler = new WorkScheduler(new WorkQueue(8), new FakeClock());
+        scheduler.bind(new Thread());
+
+        assertThrows(IllegalStateException.class,
+                () -> scheduler.submit(0, 0, 1, () -> {
+                }));
+    }
+
+    @Test
+    void submitAcceptsTheBoundThread() {
+        WorkScheduler scheduler = new WorkScheduler(new WorkQueue(8), new FakeClock());
+        scheduler.bind(Thread.currentThread());
+
+        assertTrue(scheduler.submit(0, 0, 1, () -> {
+        }));
+    }
+
+    @Test
+    void eachWorkIsTimedAndBucketed() {
+        FakeClock clock = new FakeClock();
+        WorkScheduler scheduler = new WorkScheduler(new WorkQueue(8), clock);
+        scheduler.queue().offer(0, 0, 1, () -> clock.add(400_000L));
+        scheduler.queue().offer(0, 0, 1, () -> clock.add(5_000L));
+
+        scheduler.run(1, true);
+
+        assertEquals(2, scheduler.jobCount());
+        assertEquals(202_500L, scheduler.jobMeanNanos());
+        assertEquals(400_000L, scheduler.jobMaxNanos());
+        assertEquals(1, scheduler.buckets()[0]);
+        assertEquals(0, scheduler.buckets()[1]);
+        assertEquals(1, scheduler.buckets()[2]);
+    }
+
+    @Test
     void aChangedBudgetAppliesToTheNextRun() {
         FakeClock clock = new FakeClock();
         WorkScheduler scheduler = new WorkScheduler(new WorkQueue(8), clock);
         scheduler.setBudgetNanos(0);
-        scheduler.queue().offer(0, 0, () -> clock.add(400_000L));
+        scheduler.queue().offer(0, 0, 1, () -> clock.add(400_000L));
 
         WorkScheduler.RunReport report = scheduler.run(1, true);
 
@@ -82,17 +161,10 @@ class WorkSchedulerTest {
     }
 
     @Test
-    void workRefusesAnotherThread() {
-        WorkScheduler scheduler = new WorkScheduler(new WorkQueue(8), new FakeClock());
-
-        assertThrows(IllegalStateException.class, () -> scheduler.run(1, false));
-    }
-
-    @Test
     void resetEmptiesTheQueueAndTheCounters() {
         FakeClock clock = new FakeClock();
         WorkScheduler scheduler = new WorkScheduler(new WorkQueue(8), clock);
-        scheduler.queue().offer(0, 0, () -> clock.add(400_000L));
+        scheduler.queue().offer(0, 0, 1, () -> clock.add(400_000L));
         scheduler.run(1, true);
 
         scheduler.reset();
@@ -101,5 +173,6 @@ class WorkSchedulerTest {
         assertEquals(0, scheduler.executed());
         assertEquals(0, scheduler.runTicks());
         assertEquals(0, scheduler.lastRunNanos());
+        assertEquals(0, scheduler.jobCount());
     }
 }

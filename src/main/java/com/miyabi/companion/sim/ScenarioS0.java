@@ -40,10 +40,10 @@ public final class ScenarioS0 {
         long maxOverrun = 0;
         for (int tick = 1; tick <= ticks; tick++) {
             now[0] += TICK_NANOS;
-            queue.offer(0, 0, () -> now[0] += JOB_NANOS);
+            queue.offer(0, 0, tick, () -> now[0] += JOB_NANOS);
             if (tick % BURST_EVERY == 0) {
                 for (int i = 0; i < BURST_SIZE; i++) {
-                    queue.offer(0, 0, () -> now[0] += JOB_NANOS);
+                    queue.offer(0, 0, tick, () -> now[0] += JOB_NANOS);
                 }
             }
             WorkScheduler.RunReport report = scheduler.run(tick, true);
