@@ -3,10 +3,12 @@ package com.miyabi.companion.bootstrap;
 import com.github.tartaricacid.touhoulittlemaid.api.entity.ai.IExtraMaidBrain;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.miyabi.companion.sim.BrainCounters;
+import com.miyabi.companion.sim.Lod;
 import com.miyabi.companion.sim.Metrics;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.behavior.Behavior;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.ai.behavior.BehaviorControl;
 
 import java.util.ArrayList;
@@ -54,6 +56,7 @@ public final class MaidBrain implements IExtraMaidBrain {
     static final class Presence extends Behavior<EntityMaid> {
 
         private final BrainCounters.Activity activity;
+        private Lod lod = Lod.FULL;
 
         Presence(BrainCounters.Activity activity) {
             super(Map.of());
@@ -64,7 +67,18 @@ public final class MaidBrain implements IExtraMaidBrain {
         protected boolean checkExtraStartConditions(ServerLevel level, EntityMaid maid) {
             boolean matches = maid.getTask() == MiyabiTask.INSTANCE;
             Metrics.BRAIN.checked(activity, matches);
-            return matches;
+            lod = lodFor(level, maid);
+            Metrics.LOD.observed(lod);
+            return matches && lod.allows(level.getGameTime(), maid.getUUID());
+        }
+
+        private static Lod lodFor(ServerLevel level, EntityMaid maid) {
+            Lod forced = Metrics.forcedLod();
+            if (forced != null) {
+                return forced;
+            }
+            Player player = level.getNearestPlayer(maid, 256.0D);
+            return player == null ? Lod.DORMANT : Lod.of(player.distanceTo(maid));
         }
 
         @Override
@@ -76,6 +90,7 @@ public final class MaidBrain implements IExtraMaidBrain {
         protected void start(ServerLevel level, EntityMaid maid, long gameTime) {
             long begin = System.nanoTime();
             Metrics.BRAIN.started(activity, maid.getTask() == MiyabiTask.INSTANCE);
+            Metrics.LOD.ran(lod, System.nanoTime() - begin);
             Metrics.PRESENCE.record(System.nanoTime() - begin);
         }
 

@@ -1,6 +1,8 @@
 package com.miyabi.companion.tools;
 
 import com.miyabi.companion.sim.BrainCounters;
+import com.miyabi.companion.sim.Lod;
+import com.miyabi.companion.sim.LodCounters;
 import com.miyabi.companion.sim.TickMeter;
 import com.miyabi.companion.sim.WorkScheduler;
 
@@ -19,7 +21,7 @@ public final class StatsReport {
     }
 
     public static List<String> lines(BrainCounters brain, TickMeter serverTick, TickMeter presence,
-                                     WorkScheduler scheduler) {
+                                     WorkScheduler scheduler, LodCounters lod) {
         List<String> lines = new ArrayList<>();
         lines.add("Miyabi stats");
         for (BrainCounters.Activity activity : BrainCounters.Activity.values()) {
@@ -45,6 +47,10 @@ public final class StatsReport {
                 + scheduler.failed() + " echecs, "
                 + scheduler.saturatedTicks() + " satures, dernier "
                 + millis(scheduler.lastRunNanos() / 1_000_000.0) + " ms");
+        lines.add("  lod       : " + lodLine(lod, Lod.FULL) + ", "
+                + lodLine(lod, Lod.REDUCED) + ", " + lodLine(lod, Lod.DORMANT));
+        lines.add("  lod temps : " + lodTime(lod, Lod.FULL) + ", "
+                + lodTime(lod, Lod.REDUCED) + ", " + lodTime(lod, Lod.DORMANT));
         return lines;
     }
 
@@ -64,5 +70,13 @@ public final class StatsReport {
 
     private static String millis(double value) {
         return String.format(Locale.ROOT, "%.3f", value);
+    }
+
+    private static String lodLine(LodCounters lod, Lod mode) {
+        return mode.label() + " " + lod.seen(mode) + " vus / " + lod.runs(mode) + " travaux";
+    }
+
+    private static String lodTime(LodCounters lod, Lod mode) {
+        return mode.label() + " " + millis(lod.nanos(mode) / 1_000_000.0) + " ms";
     }
 }

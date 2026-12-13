@@ -1,6 +1,7 @@
 package com.miyabi.companion.tools;
 
 import com.miyabi.companion.sim.BrainCounters;
+import com.miyabi.companion.sim.LodCounters;
 import com.miyabi.companion.sim.TickMeter;
 import com.miyabi.companion.sim.WorkQueue;
 import com.miyabi.companion.sim.WorkScheduler;
@@ -26,7 +27,7 @@ class StatsReportTest {
         presence.record(4_000L);
 
         List<String> lines = StatsReport.lines(brain, server, presence,
-                new WorkScheduler(new WorkQueue(8), System::nanoTime));
+                new WorkScheduler(new WorkQueue(8), System::nanoTime), new LodCounters());
 
         assertEquals(List.of(
                 "Miyabi stats",
@@ -38,14 +39,16 @@ class StatsReportTest {
                 "  serveur   : 1 echantillons, moyenne 2.000 ms, p95 2.000 ms, max 2.000 ms",
                 "  presence  : 1 echantillons, moyenne 0.004 ms, p95 0.004 ms, max 0.004 ms",
                 "  file      : 0 reportes, 0 soumis, 0 rejetes, 0 expires",
-                "  budget    : 1.000 ms, 0 ticks, 0 executes, 0 echecs, 0 satures, dernier 0.000 ms"),
+                "  budget    : 1.000 ms, 0 ticks, 0 executes, 0 echecs, 0 satures, dernier 0.000 ms",
+                "  lod       : plein 0 vus / 0 travaux, reduit 0 vus / 0 travaux, dormant 0 vus / 0 travaux",
+                "  lod temps : plein 0.000 ms, reduit 0.000 ms, dormant 0.000 ms"),
                 lines);
     }
 
     @Test
     void anEmptyMeterSaysSo() {
         List<String> lines = StatsReport.lines(new BrainCounters(), new TickMeter(), new TickMeter(),
-                new WorkScheduler(new WorkQueue(8), System::nanoTime));
+                new WorkScheduler(new WorkQueue(8), System::nanoTime), new LodCounters());
 
         assertEquals("  serveur   : aucun echantillon", lines.get(6));
         assertEquals("  presence  : aucun echantillon", lines.get(7));

@@ -13,8 +13,20 @@ public final class Metrics {
     public static final TickMeter PRESENCE = new TickMeter();
     public static final WorkScheduler SCHEDULER =
             new WorkScheduler(new WorkQueue(1024), System::nanoTime);
+    public static final LodCounters LOD = new LodCounters();
+
+    /** Mode forcé pour l'essai. Nul : la distance décide. */
+    private static volatile Lod forcedLod;
 
     private Metrics() {
+    }
+
+    public static Lod forcedLod() {
+        return forcedLod;
+    }
+
+    public static void forceLod(Lod lod) {
+        forcedLod = lod;
     }
 
     public static void reset() {
@@ -22,5 +34,6 @@ public final class Metrics {
         SERVER_TICK.reset();
         PRESENCE.reset();
         SCHEDULER.reset();
+        LOD.reset();
     }
 }

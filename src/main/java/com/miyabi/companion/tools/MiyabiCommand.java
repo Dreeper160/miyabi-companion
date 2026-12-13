@@ -4,6 +4,7 @@ import com.miyabi.companion.Miyabi;
 import com.miyabi.companion.bootstrap.MaidGuis;
 import com.miyabi.companion.bootstrap.MaidProfiles;
 import com.miyabi.companion.bootstrap.MaidTasks;
+import com.miyabi.companion.sim.Lod;
 import com.miyabi.companion.sim.Metrics;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -29,8 +30,8 @@ import java.util.Optional;
  * <p>{@code /miyabi profile <cible>} affiche le profil, le miroir TLM et la capability.
  * {@code /miyabi task <cible> [<id>]} lit ou affecte la tâche. {@code /miyabi tasks} liste
  * les tâches enregistrées. {@code /miyabi stats} lit les compteurs du cerveau, les temps de
- * tick et la file. {@code /miyabi work <n>} remplit la file pour l'essai. Réservées au niveau
- * de permission 2.
+ * tick et la file. {@code /miyabi work <n>} remplit la file pour l'essai. {@code /miyabi lod
+ * <mode>} force le niveau de détail. Réservées au niveau de permission 2.
  */
 @Mod.EventBusSubscriber(modid = Miyabi.MOD_ID)
 public final class MiyabiCommand {
@@ -62,7 +63,10 @@ public final class MiyabiCommand {
                                         .executes(MiyabiCommand::resetStats)))
                         .then(Commands.literal("work")
                                 .then(Commands.argument("count", IntegerArgumentType.integer(1, 1024))
-                                        .executes(MiyabiCommand::enqueueWork))));
+                                        .executes(MiyabiCommand::enqueueWork)))
+                        .then(Commands.literal("lod")
+                                .then(Commands.argument("mode", StringArgumentType.word())
+                                        .executes(MiyabiCommand::setLod))));
     }
 
     private static int profile(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
@@ -134,7 +138,7 @@ public final class MiyabiCommand {
     }
 
     private static int stats(CommandContext<CommandSourceStack> context) {
-        StatsReport.lines(Metrics.BRAIN, Metrics.SERVER_TICK, Metrics.PRESENCE, Metrics.SCHEDULER)
+        StatsReport.lines(Metrics.BRAIN, Metrics.SERVER_TICK, Metrics.PRESENCE, Metrics.SCHEDULER, Metrics.LOD)
                 .forEach(line -> context.getSource().sendSuccess(() -> Component.literal(line), false));
         return 1;
     }
@@ -158,6 +162,23 @@ public final class MiyabiCommand {
         Metrics.reset();
         StatsReport.reset()
                 .forEach(line -> context.getSource().sendSuccess(() -> Component.literal(line), false));
+        return 1;
+    }
+
+    private static int setLod(CommandContext<CommandSourceStack> context) {
+        String raw = StringArgumentType.getString(context, "mode");
+        if (raw.equalsIgnoreCase("auto")) {
+            Metrics.forceLod(null);
+            context.getSource().sendSuccess(() -> Component.literal("Miyabi lod : auto"), false);
+            return 1;
+        }
+        Lod lod = Lod.parse(raw);
+        if (lod == null) {
+            context.getSource().sendFailure(Component.literal("Mode LOD inconnu : " + raw));
+            return 0;
+        }
+        Metrics.forceLod(lod);
+        context.getSource().sendSuccess(() -> Component.literal("Miyabi lod : " + lod.label()), false);
         return 1;
     }
 }

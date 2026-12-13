@@ -215,12 +215,14 @@ Marqueurs : **[V-C]** vérifié code, **[V-X]** vérifié compilation/exécution
 | Aucun travail perdu après report | test |
 | Budget respecté sur 10 000 ticks | VAL-004 |
 | Aucune décision hors thread serveur | assertion |
-| LOD réduit mesurable | rapport |
+| LOD réduit mesurable | rapport — tranche 4.3, réduit 11 fois moins de temps |
 | Scénario S0 reproductible | VAL-005 |
 
 *Tranche 4.1 — instrumentation — 13 décembre 2026 [V-X].* `sim/BrainCounters` compte les contrôles, les refus, les démarrages et les violations par activité. `sim/TickMeter` garde 256 échantillons et donne moyenne, p95 et maximum. `tools/MiyabiTick` mesure le tick serveur de START à END. `/miyabi stats` affiche tout, `/miyabi stats reset` remet à zéro. Sur E0 : 0 maid, compteurs à zéro ; une maid en idle donne 133 contrôles et 133 refus, 0 démarrage ; la même maid en `miyabi:companion` donne 130 démarrages et 0 violation. Tick serveur : moyenne 3,99 ms, p95 10,27 ms, max 40,78 ms. Un démarrage de `Presence` coûte 0,002 ms au maximum. 50 tests, 0 échec, frontières OK. G4 reste ouverte.
 
 *Tranche 4.2 — file et budget — 13 décembre 2026 [V-X].* `sim/WorkQueue` garde 1024 travaux, triés par priorité puis par arrivée, avec échéance en tick. `sim/WorkScheduler` exécute la file dans un budget de 1 ms par tick, reporte le reste et compte les ticks saturés, les échecs et les expirations. Le planificateur tourne à la fin du tick serveur, avant l'échantillon de durée, et refuse un autre thread. `/miyabi work <n>` remplit la file ; `/miyabi stats` montre la file et le budget. Sur E0 : 500 travaux exécutés en 3 ticks saturés ; deux lots de 1024, 2548 travaux au total, 0 rejeté, 6 ticks saturés. 59 tests, 0 échec, frontières OK.
+
+*Tranche 4.3 — LOD — 13 décembre 2026 [V-X].* `sim/Lod` définit plein, réduit et dormant par la distance au joueur le plus proche (32 et 128 blocs). La cadence est de 1, 8 et 200 ticks, décalée par identifiant de maid. `/miyabi lod <mode>` force un niveau pour l'essai ; `auto` rend la main à la distance. `sim/LodCounters` mesure vus, travaux et temps par mode. Sur E0, fenêtres de 10 s : plein 220 travaux et 0,903 ms ; réduit 31 travaux et 0,079 ms après chauffe ; dormant 1 travail en 5 s. Le réduit coûte 11 fois moins de temps et 7 fois moins de travaux. 68 tests, 0 échec, frontières OK.
 
 ---
 

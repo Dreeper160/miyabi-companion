@@ -1,6 +1,6 @@
 # Décisions architecturales — Miyabi Companion Next Generation
 
-**Version** : 1.26 — 13 décembre 2026
+**Version** : 1.27 — 13 décembre 2026
 **Cible** : Minecraft 1.20.1, Forge, TLM 1.5.3, Monifactory.
 **Statut global** : toutes les décisions sont **proposées**. Aucune n'est acceptée. Les décisions marquées « bloquante » doivent être tranchées avant la phase indiquée.
 
@@ -1236,6 +1236,35 @@ Les neuf documents Markdown actifs passent de la racine à `docs_ia/`. `ARCHIVE_
 
 **Conséquences.** La file et le budget sont posés et mesurés. G4 reste ouverte : échéances éprouvées, priorités réellement utilisées, persistance éventuelle, LOD, scénario S0 et budget réglable manquent.
 
+### 8.29 R4 — LOD, conception — 13 décembre 2026
+
+| Champ | Contenu |
+|---|---|
+| Niveaux | `sim/Lod` : plein, réduit, dormant |
+| Seuils | 32 et 128 blocs du joueur le plus proche ; aucun joueur : dormant |
+| Périodes | 1, 8 et 200 ticks, décalage par identifiant de maid |
+| Forçage | `/miyabi lod <plein\|reduit\|dormant\|auto>` |
+| Mesure | `sim/LodCounters` : vus, travaux, nanosecondes par mode |
+
+**DEC-56 — Trois niveaux par distance.** Plein jusqu'à 32 blocs, réduit jusqu'à 128, dormant au-delà. Sans joueur, la maid est dormante. TLM cesse déjà de faire ticker une entité loin d'un joueur ; le niveau dormant sert donc surtout au travail planifié et au banc d'essai. Les seuils sont provisoires : R14 les ajustera sur mesure.
+
+**DEC-57 — Cadence et décalage.** Le niveau plein travaille chaque tick, le réduit un tick sur huit, le dormant un tick sur deux cents. Le décalage vient de l'identifiant de la maid, pour répartir la charge. Le mode peut être forcé par commande pour l'essai ; le forçage reste en mémoire et disparaît au redémarrage. `auto` rend la main à la distance.
+
+**DEC-58 — Mesure par mode.** `LodCounters` compte les contrôles vus, les travaux exécutés et le temps cumulé, par mode. `/miyabi stats` les affiche. La comparaison plein / réduit prouve l'effet du LOD.
+
+**Vérifié [V-X].** `BUILD SUCCESSFUL in 1m 2s`, 68 tests, 0 échec, `checkMiyabiBoundaries : OK`.
+
+**Vérifié en jeu, 13 décembre 2026, E0.** Une maid en `miyabi:companion`, forcée par commande, fenêtres de 10 s. Le forçage précède la remise à zéro, sinon les ticks d'avant le forçage comptent.
+
+- Plein : 220 vus, 220 travaux, 0,903 ms.
+- Réduit, après 4 s de chauffe : 245 vus, 31 travaux, 0,079 ms.
+- Dormant : 133 vus, 1 travail en 5 s, cohérent avec la période de 200 ticks.
+- Auto sans joueur : dormant, 133 vus, 1 travail.
+
+La première fenêtre réduite valait 0,428 ms à cause d'un seul passage à 0,414 ms au démarrage. Après chauffe, le temps cumulé est 11 fois plus bas qu'en plein et les travaux 7 fois moins nombreux. Le coût par passage reste voisin : c'est la fréquence qui baisse.
+
+**Conséquences.** Le critère « LOD réduit mesurable » de G4 est rempli. G4 reste ouverte : échéances éprouvées, priorités réellement utilisées, persistance éventuelle, scénario S0 et budget réglable manquent.
+
 ---
 
-**Statut** : 55 décisions, 18 acceptées (DEC-31 à DEC-42, DEC-50 à DEC-55), 12 vérifiées en jeu (DEC-33, DEC-38, DEC-40, DEC-41, DEC-42, DEC-43, DEC-49, DEC-51, DEC-52, DEC-53, DEC-54, DEC-55).
+**Statut** : 58 décisions, 21 acceptées (DEC-31 à DEC-42, DEC-50 à DEC-58), 15 vérifiées en jeu (DEC-33, DEC-38, DEC-40, DEC-41, DEC-42, DEC-43, DEC-49, DEC-51, DEC-52, DEC-53, DEC-54, DEC-55, DEC-56, DEC-57, DEC-58).
