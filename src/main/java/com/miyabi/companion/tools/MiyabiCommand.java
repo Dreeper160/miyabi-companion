@@ -4,6 +4,7 @@ import com.miyabi.companion.Miyabi;
 import com.miyabi.companion.bootstrap.MaidGuis;
 import com.miyabi.companion.bootstrap.MaidProfiles;
 import com.miyabi.companion.bootstrap.MaidTasks;
+import com.miyabi.companion.sim.Metrics;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -26,7 +27,8 @@ import java.util.Optional;
  *
  * <p>{@code /miyabi profile <cible>} affiche le profil, le miroir TLM et la capability.
  * {@code /miyabi task <cible> [<id>]} lit ou affecte la tâche. {@code /miyabi tasks} liste
- * les tâches enregistrées. Réservées au niveau de permission 2.
+ * les tâches enregistrées. {@code /miyabi stats} lit les compteurs du cerveau et les temps
+ * de tick. Réservées au niveau de permission 2.
  */
 @Mod.EventBusSubscriber(modid = Miyabi.MOD_ID)
 public final class MiyabiCommand {
@@ -51,7 +53,11 @@ public final class MiyabiCommand {
                                                 .executes(MiyabiCommand::assignTask))))
                         .then(Commands.literal("gui")
                                 .then(Commands.argument("target", EntityArgument.entity())
-                                        .executes(MiyabiCommand::gui))));
+                                        .executes(MiyabiCommand::gui)))
+                        .then(Commands.literal("stats")
+                                .executes(MiyabiCommand::stats)
+                                .then(Commands.literal("reset")
+                                        .executes(MiyabiCommand::resetStats))));
     }
 
     private static int profile(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
@@ -118,6 +124,19 @@ public final class MiyabiCommand {
 
     private static int tasks(CommandContext<CommandSourceStack> context) {
         TaskReport.known(MaidTasks.known())
+                .forEach(line -> context.getSource().sendSuccess(() -> Component.literal(line), false));
+        return 1;
+    }
+
+    private static int stats(CommandContext<CommandSourceStack> context) {
+        StatsReport.lines(Metrics.BRAIN, Metrics.SERVER_TICK, Metrics.PRESENCE)
+                .forEach(line -> context.getSource().sendSuccess(() -> Component.literal(line), false));
+        return 1;
+    }
+
+    private static int resetStats(CommandContext<CommandSourceStack> context) {
+        Metrics.reset();
+        StatsReport.reset()
                 .forEach(line -> context.getSource().sendSuccess(() -> Component.literal(line), false));
         return 1;
     }

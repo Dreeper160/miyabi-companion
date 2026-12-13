@@ -1,6 +1,6 @@
 # Décisions architecturales — Miyabi Companion Next Generation
 
-**Version** : 1.24 — 13 décembre 2026
+**Version** : 1.25 — 13 décembre 2026
 **Cible** : Minecraft 1.20.1, Forge, TLM 1.5.3, Monifactory.
 **Statut global** : toutes les décisions sont **proposées**. Aucune n'est acceptée. Les décisions marquées « bloquante » doivent être tranchées avant la phase indiquée.
 
@@ -1182,8 +1182,33 @@ Les neuf documents Markdown actifs passent de la racine à `docs_ia/`. `ARCHIVE_
 
 **DEC-50 — Le critère « 1 h de jeu » de G3 devient une limite théorique.** Le porteur du projet ne peut pas laisser le jeu tourner une heure. Le critère n'est pas mesuré. G3 est franchie avec réserve : les comportements compilent et un court essai serveur ne montre aucune erreur, mais aucune heure de jeu réelle n'est prouvée. La réserve sera levée à la première session longue (R4 ou plus tard). Aucun autre critère de G3 n'est modifié.
 
-**Non vérifié.** Les trois comportements pendant une session longue (DEC-50). Les démarrages hors activité n'ont pas de compteur : l'instrumentation arrive en R4.
+**Non vérifié.** Les trois comportements pendant une session longue (DEC-50). La trace des démarrages hors activité est livrée en R4 (DEC-51).
+
+### 8.27 R4 — instrumentation, conception — 13 décembre 2026
+
+| Champ | Contenu |
+|---|---|
+| Compteurs | `sim/BrainCounters` : contrôles, refus, démarrages, violations par activité |
+| Mesure | `sim/TickMeter` : 256 échantillons, moyenne, p95, maximum |
+| Crochet | `tools/MiyabiTick` : `ServerTickEvent`, phases START et END |
+| Commande | `/miyabi stats` et `/miyabi stats reset` |
+
+**DEC-51 — Compteur de démarrages et de violations.** Chaque contrôle de `Presence` incrémente un compteur par activité (core, work, idle, task). Quand la tâche active n'est pas `miyabi:companion`, le contrôle est un refus. Chaque démarrage incrémente aussi un compteur ; un démarrage avec une tâche différente incrémente les violations. `/miyabi stats` affiche les quatre colonnes par activité et le total. Le total des violations doit rester à zéro.
+
+**DEC-52 — Mesure du temps de tick.** `TickMeter` garde le nombre d'échantillons, la moyenne et le maximum sur toute la vie du compteur, et le 95e centile sur une fenêtre glissante de 256 mesures. Deux compteurs : le tick serveur entier (START à END) et le démarrage de `Presence`. Aucun seuil n'est appliqué : R4 s'en servira pour le budget.
+
+**Vérifié [V-X].** `BUILD SUCCESSFUL in 1m 6s`, 50 tests, 0 échec, `checkMiyabiBoundaries : OK`.
+
+**Vérifié en jeu, 13 décembre 2026, E0.**
+
+- Aucune maid : tous les compteurs à zéro.
+- Une maid en tâche idle, 6 s : 133 contrôles, 133 refus, 0 démarrage, 0 violation.
+- Même maid en `miyabi:companion`, 6 s : 130 démarrages, 0 violation. Coût du démarrage : 0,002 ms au maximum.
+- Tick serveur sur 385 échantillons : moyenne 3,99 ms, p95 10,27 ms, maximum 40,78 ms.
+- 20 contrôles refusés pendant la bascule de tâche : TLM garde l'ancienne tâche un instant. Aucun démarrage n'a eu lieu pendant ces contrôles.
+
+**Conséquences.** `/miyabi stats` devient la preuve du critère « aucun comportement hors activité ». La réserve de G3 sur la trace est levée. Le budget de R4 se mesurera sur `serveur` et `presence`.
 
 ---
 
-**Statut** : 50 décisions, 13 acceptées (DEC-31 à DEC-42, DEC-50), 7 vérifiées en jeu (DEC-33, DEC-38, DEC-40, DEC-41, DEC-42, DEC-43, DEC-49).
+**Statut** : 52 décisions, 15 acceptées (DEC-31 à DEC-42, DEC-50 à DEC-52), 9 vérifiées en jeu (DEC-33, DEC-38, DEC-40, DEC-41, DEC-42, DEC-43, DEC-49, DEC-51, DEC-52).

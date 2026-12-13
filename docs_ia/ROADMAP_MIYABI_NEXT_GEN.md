@@ -2,7 +2,7 @@
 
 **Version** : 1.7 — 13 décembre 2026
 **Cible** : Minecraft 1.20.1, Forge, TLM 1.5.3, Monifactory comme validation finale de référence.
-**Statut** : plan proposé. R1, R2 et R3 sont amorcés. G3 est franchie avec réserve le 13 décembre 2026 (DEC-50). Aucune phase ultérieure n'est commencée.
+**Statut** : plan proposé. R1, R2 et R3 sont amorcés. G3 est franchie avec réserve le 13 décembre 2026 (DEC-50). R4 est amorcée par l'instrumentation le 13 décembre 2026 (DEC-51, DEC-52).
 
 Marqueurs : **[V-C]** vérifié code, **[V-X]** vérifié compilation/exécution, **[D]** déduit, **[H]** hypothèse, **[P]** proposition.
 
@@ -186,7 +186,7 @@ Marqueurs : **[V-C]** vérifié code, **[V-X]** vérifié compilation/exécution
 
 - Prouvés : la tâche est enregistrée et apparaît dans la liste des 22 tâches ; l'affectation et le retour passent par `/miyabi task` sur E0. Le bouton, l'écran compact et le retour par `Échap` sont confirmés par l'utilisateur. Le jeton ouvre la fiche et le clic ne passe pas à TLM, confirmé par l'utilisateur.
 - Partiel : un essai serveur de 4 minutes (01:49–01:52) avec une maid sur `miyabi:companion` donne 20 TPS et aucune exception Miyabi. Une seule erreur, connue : table Patchouli absente.
-- Réserves : la session d'une heure n'a pas eu lieu (DEC-50) ; aucun compteur ne trace les démarrages hors activité, l'instrumentation arrive en R4 ; la sélection de la tâche depuis la liste TLM et le refus au-delà de 8 blocs ne sont pas testés.
+- Réserves : la session d'une heure n'a pas eu lieu (DEC-50) ; la sélection de la tâche depuis la liste TLM et le refus au-delà de 8 blocs ne sont pas testés. La trace des démarrages hors activité est livrée en R4 (DEC-51) : la réserve correspondante est levée.
 
 *Tranche 3.3 — 13 décembre 2026 [V-X].* `MaidBrain` ajoute `Presence` aux activités core, work et idle (DEC-48). Le comportement est inerte, priorité 50, et ne démarre que sur la tâche `miyabi:companion`. Objet `miyabi:companion_token` : clic droit sur une entité à 8 blocs ou moins, message `OpenProfile`, ouverture de la fiche (DEC-49). Aucun onglet créatif, l'objet s'obtient par `/give`. Compilation, 37 tests et frontières OK. En jeu : jeton confirmé, essai serveur court sans erreur, heure non mesurée (DEC-50).
 
@@ -217,6 +217,8 @@ Marqueurs : **[V-C]** vérifié code, **[V-X]** vérifié compilation/exécution
 | Aucune décision hors thread serveur | assertion |
 | LOD réduit mesurable | rapport |
 | Scénario S0 reproductible | VAL-005 |
+
+*Tranche 4.1 — instrumentation — 13 décembre 2026 [V-X].* `sim/BrainCounters` compte les contrôles, les refus, les démarrages et les violations par activité. `sim/TickMeter` garde 256 échantillons et donne moyenne, p95 et maximum. `tools/MiyabiTick` mesure le tick serveur de START à END. `/miyabi stats` affiche tout, `/miyabi stats reset` remet à zéro. Sur E0 : 0 maid, compteurs à zéro ; une maid en idle donne 133 contrôles et 133 refus, 0 démarrage ; la même maid en `miyabi:companion` donne 130 démarrages et 0 violation. Tick serveur : moyenne 3,99 ms, p95 10,27 ms, max 40,78 ms. Un démarrage de `Presence` coûte 0,002 ms au maximum. 50 tests, 0 échec, frontières OK. G4 reste ouverte.
 
 ---
 

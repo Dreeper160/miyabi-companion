@@ -1,0 +1,52 @@
+package com.miyabi.companion.tools;
+
+import com.miyabi.companion.sim.BrainCounters;
+import com.miyabi.companion.sim.TickMeter;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class StatsReportTest {
+
+    private static final long MILLIS = 1_000_000L;
+
+    @Test
+    void linesShowEveryActivityAndTheTotals() {
+        BrainCounters brain = new BrainCounters();
+        brain.checked(BrainCounters.Activity.CORE, true);
+        brain.started(BrainCounters.Activity.CORE, true);
+        brain.checked(BrainCounters.Activity.WORK, false);
+        TickMeter server = new TickMeter();
+        server.record(2 * MILLIS);
+        TickMeter presence = new TickMeter();
+        presence.record(4_000L);
+
+        List<String> lines = StatsReport.lines(brain, server, presence);
+
+        assertEquals(List.of(
+                "Miyabi stats",
+                "  core      : 1 controles, 0 refus, 1 demarrages, 0 violations",
+                "  work      : 1 controles, 1 refus, 0 demarrages, 0 violations",
+                "  idle      : 0 controles, 0 refus, 0 demarrages, 0 violations",
+                "  task      : 0 controles, 0 refus, 0 demarrages, 0 violations",
+                "  total     : 1 demarrages, 0 violations",
+                "  serveur   : 1 echantillons, moyenne 2.000 ms, p95 2.000 ms, max 2.000 ms",
+                "  presence  : 1 echantillons, moyenne 0.004 ms, p95 0.004 ms, max 0.004 ms"),
+                lines);
+    }
+
+    @Test
+    void anEmptyMeterSaysSo() {
+        List<String> lines = StatsReport.lines(new BrainCounters(), new TickMeter(), new TickMeter());
+
+        assertEquals("  serveur   : aucun echantillon", lines.get(6));
+        assertEquals("  presence  : aucun echantillon", lines.get(7));
+    }
+
+    @Test
+    void resetConfirms() {
+        assertEquals(List.of("Miyabi stats", "  remis a zero"), StatsReport.reset());
+    }
+}

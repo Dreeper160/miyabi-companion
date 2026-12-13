@@ -3,6 +3,7 @@ package com.miyabi.companion.bootstrap;
 import com.github.tartaricacid.touhoulittlemaid.api.task.IMaidTask;
 import com.github.tartaricacid.touhoulittlemaid.entity.passive.EntityMaid;
 import com.miyabi.companion.Miyabi;
+import com.miyabi.companion.sim.BrainCounters;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
@@ -55,7 +56,7 @@ public final class MiyabiTask implements IMaidTask {
     @Override
     public List<Pair<Integer, BehaviorControl<? super EntityMaid>>> createBrainTasks(EntityMaid maid) {
         List<Pair<Integer, BehaviorControl<? super EntityMaid>>> tasks = new ArrayList<>();
-        tasks.add(Pair.of(PRESENT_PRIORITY, new MaidBrain.Presence()));
+        tasks.add(Pair.of(PRESENT_PRIORITY, new MaidBrain.Presence(BrainCounters.Activity.TASK)));
         return tasks;
     }
 }
