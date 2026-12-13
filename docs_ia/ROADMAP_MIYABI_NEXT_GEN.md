@@ -1,8 +1,8 @@
 # Roadmap — Miyabi Companion Next Generation
 
-**Version** : 1.6 — 12 décembre 2026
+**Version** : 1.7 — 13 décembre 2026
 **Cible** : Minecraft 1.20.1, Forge, TLM 1.5.3, Monifactory comme validation finale de référence.
-**Statut** : plan proposé. R1 est amorcé le 12 décembre 2026 : projet Gradle, build vert, garde-fou actif. Aucune phase n'est terminée.
+**Statut** : plan proposé. R1, R2 et R3 sont amorcés. G3 est franchie avec réserve le 13 décembre 2026 (DEC-50). Aucune phase ultérieure n'est commencée.
 
 Marqueurs : **[V-C]** vérifié code, **[V-X]** vérifié compilation/exécution, **[D]** déduit, **[H]** hypothèse, **[P]** proposition.
 
@@ -182,7 +182,13 @@ Marqueurs : **[V-C]** vérifié code, **[V-X]** vérifié compilation/exécution
 | Le bouton ouvre l'écran Miyabi | capture |
 | Aucun comportement hors activité | trace |
 
-*Tranche 3.3, en cours — 13 décembre 2026.* `MaidBrain` ajoute `Presence` aux activités core, work et idle (DEC-48). Le comportement est inerte, priorité 50, et ne démarre que sur la tâche `miyabi:companion`. Objet `miyabi:companion_token` : clic droit sur une entité à 8 blocs ou moins, message `OpenProfile`, ouverture de la fiche (DEC-49). Aucun onglet créatif, l'objet s'obtient par `/give`. Compilation, 37 tests et frontières OK. En jeu : à vérifier.
+**État de G3 au 13 décembre 2026.** Franchie avec réserve.
+
+- Prouvés : la tâche est enregistrée et apparaît dans la liste des 22 tâches ; l'affectation et le retour passent par `/miyabi task` sur E0. Le bouton, l'écran compact et le retour par `Échap` sont confirmés par l'utilisateur. Le jeton ouvre la fiche et le clic ne passe pas à TLM, confirmé par l'utilisateur.
+- Partiel : un essai serveur de 4 minutes (01:49–01:52) avec une maid sur `miyabi:companion` donne 20 TPS et aucune exception Miyabi. Une seule erreur, connue : table Patchouli absente.
+- Réserves : la session d'une heure n'a pas eu lieu (DEC-50) ; aucun compteur ne trace les démarrages hors activité, l'instrumentation arrive en R4 ; la sélection de la tâche depuis la liste TLM et le refus au-delà de 8 blocs ne sont pas testés.
+
+*Tranche 3.3 — 13 décembre 2026 [V-X].* `MaidBrain` ajoute `Presence` aux activités core, work et idle (DEC-48). Le comportement est inerte, priorité 50, et ne démarre que sur la tâche `miyabi:companion`. Objet `miyabi:companion_token` : clic droit sur une entité à 8 blocs ou moins, message `OpenProfile`, ouverture de la fiche (DEC-49). Aucun onglet créatif, l'objet s'obtient par `/give`. Compilation, 37 tests et frontières OK. En jeu : jeton confirmé, essai serveur court sans erreur, heure non mesurée (DEC-50).
 
 *Tranche 3.2 — 13 décembre 2026 [V-X].* Bouton `Miyabi` ajouté par `MaidContainerGuiEvent.Init`, sous le panneau TLM (`topPos + 260`). Il ouvre `client/ProfileScreen`, qui demande la fiche par le canal `miyabi:main` (protocole 2) et affiche les champs en forme compacte : identifiants courts, nom de la maid, nom du propriétaire, tâche. Le serveur répond en lecture seule, refuse une cible qui n'est pas une maid ou qui est à plus de 8 blocs, et accepte les clients sans Miyabi (DEC-44 à DEC-47). `Échap` demande la réouverture de la fiche TLM par `EntityMaid.openMaidGui`. Compilation, 37 tests, frontières OK ; serveur E0 démarre avec le canal. Confirmé par l'utilisateur : le bouton, son placement, l'écran compact et le retour à la fiche TLM fonctionnent. Restent le refus au-delà de 8 blocs et la session d'une heure. G3 n'est pas encore franchie.
 

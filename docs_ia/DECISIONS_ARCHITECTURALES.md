@@ -1,6 +1,6 @@
 # Décisions architecturales — Miyabi Companion Next Generation
 
-**Version** : 1.23 — 12 décembre 2026
+**Version** : 1.24 — 13 décembre 2026
 **Cible** : Minecraft 1.20.1, Forge, TLM 1.5.3, Monifactory.
 **Statut global** : toutes les décisions sont **proposées**. Aucune n'est acceptée. Les décisions marquées « bloquante » doivent être tranchées avant la phase indiquée.
 
@@ -1178,8 +1178,12 @@ Les neuf documents Markdown actifs passent de la racine à `docs_ia/`. `ARCHIVE_
 
 **Vérifié [V-X].** `BUILD SUCCESSFUL in 2m 7s`, 37 tests, 0 échec, `checkMiyabiBoundaries : OK`.
 
-**À vérifier en jeu.** Les trois comportements n'empêchent pas TLM de travailler. Le jeton s'obtient par `/give <joueur> miyabi:companion_token`, ouvre la fiche et ne laisse pas passer le clic vers TLM.
+**Confirmé en jeu, 13 décembre 2026.** Le jeton s'obtient par `/give`, ouvre la fiche et ne laisse pas passer le clic vers TLM. Essai serveur de 4 minutes (01:49–01:52) avec une maid sur `miyabi:companion` : 20 TPS, aucune exception Miyabi, une erreur Patchouli connue au démarrage.
+
+**DEC-50 — Le critère « 1 h de jeu » de G3 devient une limite théorique.** Le porteur du projet ne peut pas laisser le jeu tourner une heure. Le critère n'est pas mesuré. G3 est franchie avec réserve : les comportements compilent et un court essai serveur ne montre aucune erreur, mais aucune heure de jeu réelle n'est prouvée. La réserve sera levée à la première session longue (R4 ou plus tard). Aucun autre critère de G3 n'est modifié.
+
+**Non vérifié.** Les trois comportements pendant une session longue (DEC-50). Les démarrages hors activité n'ont pas de compteur : l'instrumentation arrive en R4.
 
 ---
 
-**Statut** : 49 décisions, 12 acceptées (DEC-31 à DEC-42), 6 vérifiées en jeu (DEC-33, DEC-38, DEC-40, DEC-41, DEC-42, DEC-43).
+**Statut** : 50 décisions, 13 acceptées (DEC-31 à DEC-42, DEC-50), 7 vérifiées en jeu (DEC-33, DEC-38, DEC-40, DEC-41, DEC-42, DEC-43, DEC-49).
